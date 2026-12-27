@@ -261,21 +261,37 @@ async function connect(){const cfg=window.PLANNER_FIREBASE;if(!cfg)return local(
  let stop=null;
  $('gin').onclick=async()=>{$('lerr').textContent='';$('gin').disabled=true;const g=new F.GoogleAuthProvider();g.setCustomParameters({prompt:'select_account'});
   try{await F.signInWithPopup(auth,g)}catch(e){$('lerr').textContent=LOGIN[e?.code]??'로그인하지 못했어요. 잠시 뒤 다시 눌러 주세요. ('+(e?.code||'알 수 없는 오류')+')'}$('gin').disabled=false};
- $('gout').onclick=async()=>{if(wait)return toast('아직 계정에 저장 중인 기록이 있어요. 인터넷에 연결된 뒤 로그아웃해 주세요');
-  $('gout').disabled=true;stop?.();stop=null;try{await F.signOut(auth);await F.terminate(db);await F.clearIndexedDbPersistence(db)}catch(e){}location.reload()};
+ /* 이 계정에서 어디까지 받았는지: last 마지막으로 바뀐 시각, full 전체를 확인한 시각, n 그때 기록 수 */
+ const MK=LS+'-sync',mark=()=>{try{return JSON.parse(localStorage.getItem(MK))}catch(e){return null}},setMark=m=>{try{m?localStorage.setItem(MK,JSON.stringify(m)):localStorage.removeItem(MK)}catch(e){}};
+ /* 보낸 기록을 서버가 모두 받을 때까지 '저장 중'으로 둔다 */
+ let sent=0;const settle=()=>{const n=++sent;wait=true;stat();F.waitForPendingWrites(db).then(()=>{if(n===sent){wait=false;stat()}},()=>{})};
+ $('gout').onclick=async()=>{if(!wait&&!await Promise.race([F.waitForPendingWrites(db).then(()=>true,()=>true),new Promise(r=>setTimeout(r,1500))]))settle();if(wait)return toast('아직 계정에 저장 중인 기록이 있어요. 인터넷에 연결된 뒤 로그아웃해 주세요');
+  $('gout').disabled=true;stop?.();stop=null;setMark(null);try{await F.signOut(auth);await F.terminate(db);await F.clearIndexedDbPersistence(db)}catch(e){}location.reload()};
  F.onAuthStateChanged(auth,u=>{stop?.();stop=null;ix=null;items.clear();cloud=null;loaded=false;bad='';
   if(!u){$('stat').textContent='';if(/KAKAOTALK|Instagram|FBAN|FBAV|NAVER\(|Line\//i.test(navigator.userAgent))$('lerr').textContent='앱 안에서 열린 화면에서는 Google 로그인이 막힐 수 있어요. 크롬 같은 브라우저에서 이 주소를 열어 주세요.';show('login');return render()}
-  const col=F.collection(db,'users',u.uid,'items');let first=true;
-  cloud={write:ops=>{for(let i=0;i<ops.length;i+=400){const b=F.writeBatch(db);for(const[id,v]of ops.slice(i,i+400))v?b.set(F.doc(col,id),v):b.delete(F.doc(col,id));
-   b.commit().catch(()=>{bad='계정에 저장하지 못한 기록이 있어요. 새로고침한 뒤 다시 적어 주세요.';stat()})}}};
+  const col=F.collection(db,'users',u.uid,'items'),early=[];let first=true;
+  /* 바뀐 것만 받아 올 수 있게 항목마다 서버 시각(ts)을 붙이고, 지울 때는 지웠다는 표시(del)를 남긴다 */
+  const clean=d=>{const{ts,del,...v}=d.data();return[d.id,!del&&valid([d.id,v])?v:null]},put=l=>{ix=null;for(const[id,v]of l)v?items.set(id,v):items.delete(id)};
+  cloud={write:ops=>{if(!loaded)early.push(...ops);for(let i=0;i<ops.length;i+=400){const b=F.writeBatch(db);for(const[id,v]of ops.slice(i,i+400))b.set(F.doc(col,id),{...(v||{k:'s',del:true}),ts:F.serverTimestamp()});
+   b.commit().catch(()=>{bad='계정에 저장하지 못한 기록이 있어요. 새로고침한 뒤 다시 적어 주세요.';stat()})}settle()}};
   $('acct').hidden=false;$('who').textContent=(u.email||u.displayName||'내 계정')+' 계정으로 로그인되어 있어요. 로그아웃하기 전까지 이 기기에서 유지돼요.';
   $('keep').textContent='기록은 로그인한 계정에 저장돼서, 다른 기기에서도 같은 계정으로 로그인하면 그대로 보여요. 인터넷이 없을 때 적은 내용은 연결되면 저장돼요. 백업 파일은 따로 보관하고 싶을 때 쓰세요.';
   show('app');render();stat();
-  stop=F.onSnapshot(col,{includeMetadataChanges:true},s=>{wait=s.metadata.hasPendingWrites;stale=s.metadata.fromCache;
+  const err=e=>{loaded=true;bad=e?.code==='permission-denied'?'계정 저장소를 열 권한이 없어요. Firestore 규칙을 확인해 주세요.':'저장소 연결이 끊겼어요. 새로고침해 주세요.';stat()};
+  const top=(l,m)=>l.reduce((a,d)=>Math.max(a,d.data().ts?.toMillis?.()||0),m),begun=()=>{if(first){first=false;move()}};
+  /* 전체 읽기: 새 기기이거나 하루가 지났을 때 한 번. 다 받으면 바뀐 것만 받기로 넘어간다 */
+  const all=()=>{stop=F.onSnapshot(col,{includeMetadataChanges:true},s=>{stale=s.metadata.fromCache;if(s.metadata.hasPendingWrites&&!wait)settle();
    if(!stale||s.size)loaded=true;
-   if(s.docChanges().length||!items.size){take(s.docs.map(d=>[d.id,d.data()]).filter(valid));render()}
-   stat();if(first&&!stale){first=false;move()}},
-   e=>{loaded=true;bad=e?.code==='permission-denied'?'계정 저장소를 열 권한이 없어요. Firestore 규칙을 확인해 주세요.':'저장소 연결이 끊겼어요. 새로고침해 주세요.';stat()})})}
+   if(s.docChanges().length||!items.size){take(s.docs.map(clean).filter(x=>x[1]));render()}
+   stat();if(stale)return;const last=top(s.docs,0);setMark({uid:u.uid,last,full:Date.now(),n:s.size});begun();stop?.();news(last)},err)};
+  /* 바뀐 것만 읽기: 놓치는 것이 없게 마지막 시각보다 10분 앞부터. 아직 서버에 가지 않은 내 기록은 이 목록에 없으므로 빠진 항목은 무시한다 */
+  const news=last=>{let got=false;stop=F.onSnapshot(F.query(col,F.where('ts','>',F.Timestamp.fromMillis(Math.max(0,last-6e5)))),{includeMetadataChanges:true},s=>{stale=s.metadata.fromCache;
+   const l=s.docChanges().filter(c=>c.type!=='removed').map(c=>clean(c.doc));if(l.length){put(l);render()}
+   stat();if(stale||got)return;got=true;const m=mark();if(m?.uid===u.uid)setMark({...m,last:top(s.docs,m.last)});begun()},err)};
+  const m=mark(),age=Date.now()-m?.full;if(!(m?.uid===u.uid&&m.n>0&&age>=0&&age<DAY))return all();
+  let on=true;stop=()=>{on=false};
+  F.getDocsFromCache(col).then(s=>{if(!on)return;if(s.size<m.n)return all();
+   take(s.docs.map(clean).filter(x=>x[1]));put(early);loaded=true;if(s.metadata.hasPendingWrites&&!wait)settle();render();stat();news(m.last)},()=>{if(on)all()})})}
 addEventListener('online',()=>stat());addEventListener('offline',()=>stat());
 /* 로그인 전 이 브라우저에 적어 둔 기록을 계정으로 한 번 옮긴다. 원본은 다른 이름으로 남긴다 */
 function move(){let o;try{o=read()}catch(e){return}if(!o.length)return;const ops=merge(o,false);if(ops.length)save(ops);
