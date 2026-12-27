@@ -150,7 +150,7 @@ li .tx{flex:1;border:0;background:none;text-align:left;padding:6px 0;white-space
 form.add{background:var(--tint);border-radius:14px;padding:12px;display:grid;gap:8px;margin-top:10px}
 label.f{font-size:14px;color:var(--soft);display:block}label.f>input,label.f>select{color:var(--ink);font-size:16px;margin-top:2px}
 #ft{grid-template-columns:repeat(2,minmax(0,1fr))}#ft #tt,#ft #tadd{grid-column:1/3}
-input[type=time],input[type=date]{-webkit-appearance:none;appearance:none;padding:0 8px;text-align:left}
+input[type=date]{-webkit-appearance:none;appearance:none;padding:0 8px;text-align:left}
 #sbar,#pk{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #sbar button{border-radius:22px;padding:0 15px;flex:none}@media(max-width:899px){#sbar{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding:4px 16px;scrollbar-width:none}#sbar::-webkit-scrollbar{display:none}#sbar .n{order:-1}}#sbar .s{background:linear-gradient(105deg,var(--a),var(--b));color:#fff;border:1.5px solid color-mix(in srgb,var(--l) 60%,transparent);font-weight:600}#sbar .n{border:1.5px dashed var(--rim)}
 #pk button{max-width:100%;display:flex;gap:7px;align-items:center;text-align:left;padding:0 12px}#pk .chip{flex:none}#pk .w{overflow:hidden;text-overflow:ellipsis}
@@ -191,7 +191,7 @@ input[type=time],input[type=date]{-webkit-appearance:none;appearance:none;paddin
 dialog{border:0;border-radius:18px;background:var(--tint);color:var(--ink);padding:20px;width:min(460px,calc(100vw - 24px));max-height:88vh;overflow:auto}
 dialog::backdrop{background:rgb(3 5 18/.7)}
 dialog form{display:grid;gap:12px;margin-top:14px}
-dialog .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#esum{grid-column:1/3;min-height:1.5em}dialog .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .end{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}.end .rm{margin-right:auto;color:var(--red)}
 #sw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #sw label{position:relative;height:44px;border-radius:10px;background:linear-gradient(105deg,var(--a),var(--b));color:#fff;display:grid;place-items:center;font-size:14px;font-weight:600;cursor:pointer}
@@ -205,7 +205,7 @@ dialog .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 <label class="f" id="elw">할 일에서 고르기<select id="elt"></select></label>
 <label class="f">내용<input id="et" maxlength="300" autocomplete="off"></label>
 <div class="two"><label class="f">과목<select id="ej"></select></label><label class="f">날짜<input type="date" id="ed" required></label></div>
-<div class="two" id="etw"><label class="f">시작<input type="time" id="es"></label><label class="f">끝<input type="time" id="ee"></label></div>
+<div class="two" id="etw"><label class="f">시작<input id="es" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="예: 1430" aria-describedby="esum"></label><label class="f">끝<input id="ee" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="예: 1600" aria-describedby="esum"></label><p id="esum" class="soft" aria-live="polite"></p></div>
 <label class="f" id="erw">반복<select id="er"></select></label>
 <p id="err" role="alert"></p>
 <div class="end"><button type="button" class="rm" id="edel">삭제</button><button type="button" id="ecan">취소</button><button class="go" id="esav">저장</button></div></form></dialog>
@@ -448,7 +448,7 @@ $('bl').onchange=e=>{const id=e.target.dataset.b,v=items.get(id);if(v){const l=(
 let cur=null;
 const open=id=>{const nw=id==='new',v=nw?{k:'b'}:items.get(id);if(!v)return;cur=id;const b=v.k==='b';$('dh').textContent=nw?'빠뜨린 시간 추가':b?'시간 기록 수정':'할 일 수정';$('et').value=v.txt||'';$('ej').value=v.sub||'';$('ed').min=S;$('ed').max=E;$('ed').value=sel;$('err').textContent='';
  const l=nw?todos(sel):[];$('elw').hidden=!l.length;$('elt').innerHTML='<option value="">직접 적기</option>'+l.map(([i,t])=>`<option value="${esc(i)}">${esc(t.txt)}</option>`).join('');
- $('etw').hidden=!b;$('escw').hidden=!v.rep;$('esc').value='one';$('er').value=v.rep||'';if(b){$('es').value=nw?'':hm(v.s);$('ee').value=nw?'':hm(v.e)}$('erw').hidden=b||!!v.rep;$('edel').hidden=nw;$('dlg').showModal()};
+ $('etw').hidden=!b;$('escw').hidden=!v.rep;$('esc').value='one';$('er').value=v.rep||'';if(b){$('es').value=nw?'':hm(v.s);$('ee').value=nw?'':v.s===0&&v.e===1440?'24:00':hm(v.e)}tell();$('erw').hidden=b||!!v.rep;$('edel').hidden=nw;$('dlg').showModal()};
 $('badd').onclick=()=>loaded?open('new'):toast('아직 불러오는 중이에요');
 $('elt').onchange=()=>{const v=items.get($('elt').value);if(v){$('et').value=v.txt;$('ej').value=known(v.sub)==='?'?'':v.sub}};
 $('esc').onchange=()=>$('erw').hidden=$('esc').value==='one';
@@ -457,7 +457,15 @@ const onList=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.e)
 $('tl').onclick=$('bl').onclick=onList;
 $('ecan').onclick=()=>$('dlg').close();
 $('edel').onclick=()=>{const v=items.get(cur);$('dlg').close();if(v)tx([cut(cur,v,$('esc').value)],v.rep&&$('esc').value==='after'?'이 날부터 반복을 지웠어요':'지웠어요')};
-const span=(a,b)=>{const s=mn(a);let e=mn(b);if(e<s)e+=1440;return[s,e]};
+/* 시간은 숫자로 친다: 1430, 930, 14:30, 9 모두 되고 24시간제. 끝에는 24:00도 된다 */
+const clk=(v,end)=>{const m=/^(\d{1,2})[:.]?(\d{2})?$/.exec(v.replace(/\s/g,'')),h=m&&+m[1],n=m&&+(m[2]||0);return m&&n<60&&(h<24||(end&&h===24&&!n))?h*60+n:null};
+const span=()=>{const s=clk($('es').value),e=clk($('ee').value,true);return s===null||e===null?null:[s,e<s?e+1440:e]};
+const ap=m=>{const h=Math.floor(m/60)%24;return(m>=1440?'다음 날 ':'')+(h<12?'오전 ':'오후 ')+(h%12||12)+'시'+(m%60?' '+m%60+'분':'')};
+const tell=()=>{const r=span();$('esum').textContent=r&&r[0]!==r[1]?`${ap(r[0])}부터 ${ap(r[1])}까지, ${dur((r[1]-r[0])*60)}`:'숫자만 쳐도 돼요. 오후 2시 30분은 1430'};
+for(const i of['es','ee']){const e=$(i);e.onfocus=()=>e.select();e.oninput=x=>{if(/^\d{4}$/.test(e.value)&&!x.inputType?.startsWith('delete'))e.value=e.value.slice(0,2)+':'+e.value.slice(2);tell()};
+ e.onchange=()=>{const m=clk(e.value,i==='ee');if(m!==null)e.value=m===1440?'24:00':hm(m);tell()}}
+/* 밤 12시를 넘긴 시간은 두 날의 기록으로 나눈다 */
+const halves=(id,v)=>v.e>1440&&v.d<E?[[id,{...v,e:1440}],[nid(),{...v,d:add(v.d,1),s:0,e:v.e-1440,...(v.dn?{dn:[]}:{})}]]:[[id,v]],TWO='. 밤 12시를 기준으로 두 날에 나눠 담았어요';
 /* 할 일에 딸린 시간 기록과 켜 둔 타이머도 새 이름·새 번호로 맞춘다 */
 const links=(from,to,v,txt,sb,ok)=>{const o=[...items].filter(([,b])=>b.k==='b'&&b.t===from&&ok(b.d)).map(([id,b])=>[id,{...b,t:to,...(b.txt===v.txt?{txt,sub:sb}:{})}]),r=items.get('timer');
  if(from!==to&&r?.t===from&&ok(ymd(new Date(r.at))))o.push(['timer',{...r,t:to}]);return o};
@@ -465,12 +473,14 @@ $('fe').onsubmit=e=>{e.preventDefault();const nw=cur==='new',v=nw?{k:'b'}:items.
  const txt=$('et').value.trim(),d=$('ed').value,sb=$('ej').value,t=v.k==='t',one=!!v.rep&&$('esc').value==='one',rp=one?'':$('er').value;let time={};
  if(!d||d<S||d>E)return no('날짜는 2026년 12월 16일부터 2027년 11월 18일 사이로 골라 주세요.');
  if(t){if(!txt)return no('할 일을 적어 주세요.')}
- else{if(!$('es').value||!$('ee').value)return no('시작과 끝 시간을 넣어 주세요.');const[s,x]=span($('es').value,$('ee').value);if(s===x)return no('시작과 끝 시간이 같아요.');
+ else{if(!$('es').value.trim()||!$('ee').value.trim())return no('시작과 끝 시간을 넣어 주세요.');const r=span();if(!r)return no('시간을 24시간제 숫자로 넣어 주세요. 예: 1430은 오후 2시 30분');const[s,x]=r;if(s===x)return no('시작과 끝 시간이 같아요.');
   if(nw){if(new Date(+d.slice(0,4),mo(d)-1,dd(d),0,x)>Date.now())return no('아직 지나지 않은 시간이에요.');
-   const c=blocks(d).find(b=>b.s<x&&s<b.e),lk=$('elt').value;$('dlg').close();return tx([[nid(),{k:'b',d,s,e:x,sub:sb,txt,...(lk?{t:lk}:{})}]],c?`추가했어요. ${hm(c.s)} – ${hm(c.e)} 기록과 겹쳐요`:dur((x-s)*60)+' 추가했어요')}
+   const lk=$('elt').value,l=halves(nid(),{k:'b',d,s,e:x,sub:sb,txt,...(lk?{t:lk}:{})}),c=l.flatMap(([,v])=>blocks(v.d).filter(b=>b.s<v.e&&v.s<b.e))[0];
+   $('dlg').close();return tx(l,dur((x-s)*60)+' 추가했어요'+(l[1]?TWO:'')+(c?`. ${hm(c.s)} – ${hm(c.e)} 기록과 겹쳐요`:''))}
   time={s,e:x,...(s===v.s&&x===v.e&&v.sec!==undefined?{sec:v.sec}:{})}}
  $('dlg').close();const{sec,rep:r0,x:x0,u,dn,...keep}=v,was=Array.isArray(dn)?dn.includes(v.rep?sel:v.d):!!dn;
  const n={...keep,...time,txt,d,sub:sb,...(rp?{rep:rp,x:(x0||[]).filter(y=>y>=sel),dn:v.rep?(dn||[]).filter(y=>y>=sel):was?[d]:[],...(u?{u}:{})}:{dn:t?was:was?[d]:[]})};
+ if(!t&&!v.rep&&n.sec===undefined&&(n.s!==v.s||n.e!==v.e)){const l=halves(cur,n);return tx(l,'고쳤어요'+(l[1]?TWO:''))}
  if(!v.rep)return tx([[cur,n],...(t?links(cur,cur,v,txt,sb,()=>true):[])],'고쳤어요');
  const c=cut(cur,v,one?'one':'after');if(!c[1])return tx([[cur,n],...(t?links(cur,cur,v,txt,sb,()=>true):[])],'고쳤어요');
  const id=nid();tx([c,[id,n],...(t?links(cur,id,v,txt,sb,y=>one?y===sel:y>=sel):[])],'고쳤어요')};
