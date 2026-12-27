@@ -353,7 +353,7 @@ const DAYS=ALL.filter(d=>d>=S),fr=x=>x-Math.floor(x);
 $('lit').innerHTML=[...DAYS.map((d,i)=>[i,'']),...DAYS.map((d,i)=>[i+DAYS.length+.5,'g'])].map(([i,c])=>`<i class="${c||(i%4?'h':'')}" style="left:${(fr(.31+i*.61803+fr(Math.sin(i*12.9898)*43758.5453)*.09)*100).toFixed(1)}%;top:${(5+fr(.17+i*.75488+fr(Math.sin(i*78.233)*12543.123)*.14)*66).toFixed(1)}%"></i>`).join('');
 /* 목표는 바꾼 날짜와 함께 쌓아 둔다. 나중에 목표를 바꿔도 지난 날의 별은 그대로 */
 const goal=d=>{let m=0,at='';for(const x of items.get('goal')?.h||[])if(x.d<=d&&x.d>=at){at=x.d;m=x.m}return m*60};
-const live=d=>{const r=run();return r&&ymd(new Date(r.at))===d?gone(r):0};
+const live=d=>{const r=run();return r?part(r,d):0};
 const met=d=>{const g=goal(d);return g>0&&tot(blocks(d))+live(d)>=g};
 const full=d=>{const t=todos(d);return t.length>0&&t.every(x=>x[1].dn)};
 let art=0;const theme=()=>{const m=mo(sel);if(m===art)return;art=m;document.documentElement.dataset.mo=m;
@@ -392,7 +392,7 @@ let base=new Map(),dayBase=0,baseDay='',metDay='',metWas=false;
 const known=id=>subs().some(x=>x.id===id)?id:'?';
 function week(){base=new Map();baseDay=today();for(const b of blocks(baseDay))if(did(b)){const k=known(b.sub);base.set(k,(base.get(k)||0)+len(b))}
  dayBase=tot(blocks(sel));sums()}
-function sums(){if(baseDay!==today())return week();const by=new Map(base),r=run();let D=dayBase;if(r){const k=known(r.sub),t=gone(r),d=ymd(new Date(r.at));if(d===baseDay)by.set(k,(by.get(k)||0)+t);if(d===sel)D+=t}
+function sums(){if(baseDay!==today())return week();const by=new Map(base),r=run();let D=dayBase;if(r){const k=known(r.sub),t=part(r,baseDay);if(t)by.set(k,(by.get(k)||0)+t);D+=part(r,sel)}
  $('bc').textContent=D?'이 날 합계 '+clock(D):'';
  const l=[...by].sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...l.map(x=>x[1]));const T=l.reduce((a,x)=>a+Math.floor(x[1]),0),g=goal(baseDay),hit=g>0&&T>=g;$('wb').textContent=clock(T);
  $('gl').firstElementChild.hidden=!g;$('gb').style.width=g?Math.min(100,T/g*100)+'%':0;$('gt').textContent=g?`목표 ${dur(g)} ${hit?'달성':Math.floor(T/g*100)+'%'}`:'목표를 채우면 별이 하나 더 켜져요';$('gset').textContent=g?'목표 바꾸기':'목표 시간 정하기';
@@ -404,6 +404,9 @@ const ymd=n=>n.getFullYear()+'-'+p2(n.getMonth()+1)+'-'+p2(n.getDate());
 const gone=(r,now=Date.now())=>Math.min(86400,Math.max(0,Math.floor((now-r.at)/1000)));
 let pk=null,tt;
 /* 켜져 있는 타이머. 재는 동안 할 일 이름이나 과목을 고치면 그 내용으로 */
+/* 밤 12시를 넘기면 12시 전은 켠 날, 12시부터는 다음 날의 시간으로 나눈다 (한 번에 최대 24시간이라 많아야 둘) */
+const split=r=>{const a=new Date(r.at),d=ymd(a),n=add(d,1),t=gone(r),m=n>E?t:Math.min(t,Math.ceil((new Date(a.getFullYear(),a.getMonth(),a.getDate()+1)-a)/1000));return t>m?[[d,m],[n,t-m]]:[[d,t]]};
+const part=(r,d)=>split(r).find(x=>x[0]===d)?.[1]||0;
 const run=()=>{const r=items.get('timer'),v=r&&items.get(r.t);return v?{...r,txt:v.txt,sub:v.sub||''}:r};
 const what=r=>chip(r.sub)+`<span class="w">${esc(r.txt)}</span>`;
 function timer(){const r=run(),T=today(),t=todos(T).filter(x=>!x[1].dn);
@@ -412,7 +415,7 @@ function timer(){const r=run(),T=today(),t=todos(T).filter(x=>!x[1].dn);
  $('tn').innerHTML=r?what(r)||'과목 없이 재는 중':T<S||T>E?'오늘은 플래너 기간이 아니라서 잴 수 없어요':v?what(v):'<span class="soft">할 일을 고르고 시작하세요</span>';
  $('pk').innerHTML=t.map(([id,v])=>`<button id="p-${esc(id)}" data-p="${esc(id)}" aria-pressed="${id===pk}">${chip(v.sub)}<span class="w">${esc(v.txt)}</span></button>`).join('')||'<span class="soft">오늘 할 일을 추가하면 여기서 고를 수 있어요.</span>';
  tick()}
-function tick(){clearTimeout(tt);const r=run();$('clk').textContent=clock(r?gone(r):0);document.title=r?clock(gone(r))+' '+(r.txt||sub(r.sub)?.n||'공부 중'):'공부자리';
+function tick(){clearTimeout(tt);if(baseDay&&baseDay!==today())return render();const r=run();$('clk').textContent=clock(r?gone(r):0);document.title=r?clock(gone(r))+' '+(r.txt||sub(r.sub)?.n||'공부 중'):'공부자리';
  if(r){sums();tt=setTimeout(tick,1005-Math.max(0,Date.now()-r.at)%1000)}}
 function opts(){const h=subs().map(s=>`<option value="${esc(s.id)}">${esc(s.n)}</option>`).join('');
  for(const i of['ts','ej']){const e=$(i),v=e.value,n='<option value="">과목 선택 안 함</option>'+h+'<option value="+">+ 새 과목 추가</option>';if(e.dataset.h!==n){e.dataset.h=n;e.innerHTML=n;if([...e.options].some(o=>o.value===v))e.value=v}}}
@@ -430,9 +433,10 @@ $('ft').onsubmit=e=>{e.preventDefault();const txt=$('tt').value.trim();if(!txt)r
  if(r)toast(r==='wd'&&[0,6].includes(wd(sel))?'평일 반복이라 다음 월요일부터 보여요':REP.find(x=>x[0]===r)[1]+' 보이게 넣었어요');$('tt').value='';$('tr').value='';$('tt').focus()};
 $('carry').onclick=()=>{const l=todos(sel).filter(x=>!x[1].dn&&!x[1].rep),n=add(sel,1);tx(l.map(([id,v],i)=>[id,{...v,d:n,o:Date.now()+i}]),`${l.length}개를 ${md(n)}로 옮겼어요`)};
 /* 멈춘 타이머를 기록 하나로. 번호를 켠 시각으로 정해 두 기기에서 동시에 멈춰도 한 번만 남는다 */
-const record=r=>{const a=new Date(r.at),sec=gone(r),s=a.getHours()*60+a.getMinutes(),e=Math.min(s+1440,Math.max(s+1,s+Math.floor((a.getSeconds()+sec)/60)));
- return sec<10?[]:[['r'+r.at.toString(36),{k:'b',d:ymd(a),s,e,sec,sub:r.sub||'',txt:r.txt||'',...(r.t?{t:r.t}:{})}]]};
-const told=r=>{const t=gone(r);return t<10?'10초보다 짧아서 기록하지 않았어요':dur(t)+' 기록했어요'+(t>=18000?'. 켜 둔 채 잊었다면 아래 기록을 눌러 고치세요':'')};
+const record=r=>{const a=new Date(r.at),s0=a.getHours()*60+a.getMinutes();
+ return gone(r)<10?[]:split(r).map(([d,sec],i,l)=>{const s=i?0:s0,e=l.length>1&&!i?1440:Math.min(s+1440,Math.max(s+1,s+Math.floor(((i?0:a.getSeconds())+sec)/60)));
+  return['r'+r.at.toString(36)+(i?'-2':''),{k:'b',d,s,e,sec,sub:r.sub||'',txt:r.txt||'',...(r.t?{t:r.t}:{})}]})};
+const told=r=>{const t=gone(r);return t<10?'10초보다 짧아서 기록하지 않았어요':dur(t)+' 기록했어요'+(split(r).length>1?'. 밤 12시를 기준으로 두 날에 나눠 담았어요':'')+(t>=18000?'. 켜 둔 채 잊었다면 아래 기록을 눌러 고치세요':'')};
 const begin=()=>{const v=items.get(pk);return['timer',{k:'s',at:Date.now(),sub:known(v.sub)==='?'?'':v.sub,txt:v.txt,t:pk}]};
 $('tgo').onclick=()=>{if(!loaded)return toast('아직 불러오는 중이에요');const r=run(),T=today();if(r)return tx([['timer',null],...record(r)],told(r));
  if(T<S||T>E)return toast('오늘은 플래너 기간이 아니라서 잴 수 없어요');if(pk)return tx([begin()]);
