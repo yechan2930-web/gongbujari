@@ -122,7 +122,7 @@ main{max-width:1240px;margin:auto;padding:18px max(4vw,16px) 48px;display:grid;g
 <button id="tgo" class="go">시작</button>
 <div><p class="soft" id="pl" style="margin-bottom:6px">무엇을 공부할까요?</p><div id="pk" role="group" aria-labelledby="pl"></div></div></section>
 <section id="total" aria-labelledby="wt"><h3 id="wt">공부 시간 합계</h3>
-<p class="row all"><span>오늘 전체</span><span class="num big" id="wb"></span></p>
+<p class="row all"><span id="wn">오늘 전체</span><span class="num big" id="wb"></span></p>
 <div id="gl"><div class="tr" aria-hidden="true"><b id="gb"></b></div><div class="row"><span id="gt" class="soft"></span><button id="gset"></button></div></div>
 <ul id="sum"></ul><p id="we" class="empty">오늘 잰 시간이 아직 없어요. 타이머를 켜면 과목별로 자동으로 합산돼요.</p></section>
 <section id="cal" aria-label="달력">
@@ -387,16 +387,17 @@ function day(){const t=todos(sel),b=blocks(sel),n=t.filter(x=>x[1].dn).length;
  $('strip').innerHTML=b.map(x=>{const s=sub(x.sub)||{n:'',g:gv(7)},w=pc(x.e)-pc(x.s);return`<b class="${did(x)?'dn':''}" style="${s.g};left:${pc(x.s)}%;width:${w}%">${w>=s.n.length*4+2?esc(s.n):''}</b>`}).join('');
  let ax='';const st=hi-lo>1260?360:180;for(let m=lo;m<=hi;m+=st)ax+=`<span style="left:${pc(m)}%">${m>1440?m/60-24:m/60}시</span>`;$('ax').innerHTML=ax;
  $('bl').innerHTML=b.map(x=>{const i=esc(x.id);return`<li>${x.rep?`<label class="ck"><input type="checkbox" id="c-${i}" data-b="${i}" ${x.done?'checked':''} aria-label="${hm(x.s)} ${esc(x.txt)} 완료"></label>`:''}<button class="tx" id="e-${i}" data-e="${i}" title="눌러서 수정"><span class="num tm">${clock(len(x))} <span class="soft">${hm(x.s)} – ${x.e>1440?'다음 날 ':''}${hm(x.e)}${x.rep?' · '+REP.find(r=>r[0]===x.rep)?.[1]:''}</span></span>${chip(x.sub)}<span class="w">${esc(x.txt)}</span></button><button class="plain del" id="x-${i}" data-x="${i}" aria-label="${hm(x.s)} 기록 삭제">×</button></li>`}).join('')}
-/* 합계 창: 오늘 하루 공부한 전체 시간과 과목별 시간. 켜져 있는 타이머의 시간도 매초 더해 보여 준다 */
-let base=new Map(),dayBase=0,baseDay='',metDay='',metWas=false;
+/* 합계 창: 고른 날 하루 공부한 전체 시간과 과목별 시간. 켜져 있는 타이머의 시간도 매초 더해 보여 준다 */
+let base=new Map(),dayBase=0,nowBase=0,baseDay='',metDay='',metWas=false;
 const known=id=>subs().some(x=>x.id===id)?id:'?';
-function week(){base=new Map();baseDay=today();for(const b of blocks(baseDay))if(did(b)){const k=known(b.sub);base.set(k,(base.get(k)||0)+len(b))}
- dayBase=tot(blocks(sel));sums()}
-function sums(){if(baseDay!==today())return week();const by=new Map(base),r=run();let D=dayBase;if(r){const k=known(r.sub),t=part(r,baseDay);if(t)by.set(k,(by.get(k)||0)+t);D+=part(r,sel)}
+function week(){base=new Map();baseDay=today();for(const b of blocks(sel))if(did(b)){const k=known(b.sub);base.set(k,(base.get(k)||0)+len(b))}
+ dayBase=tot(blocks(sel));nowBase=tot(blocks(baseDay));sums()}
+function sums(){if(baseDay!==today())return week();const by=new Map(base),r=run();let D=dayBase;if(r){const k=known(r.sub),t=part(r,sel);if(t)by.set(k,(by.get(k)||0)+t);D+=t}
  $('bc').textContent=D?'이 날 합계 '+clock(D):'';
- const l=[...by].sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...l.map(x=>x[1]));const T=l.reduce((a,x)=>a+Math.floor(x[1]),0),g=goal(baseDay),hit=g>0&&T>=g;$('wb').textContent=clock(T);
- $('gl').firstElementChild.hidden=!g;$('gb').style.width=g?Math.min(100,T/g*100)+'%':0;$('gt').textContent=g?`목표 ${dur(g)} ${hit?'달성':Math.floor(T/g*100)+'%'}`:'목표를 채우면 별이 하나 더 켜져요';$('gset').textContent=g?'목표 바꾸기':'목표 시간 정하기';
- if(loaded){if(hit&&!metWas&&metDay===baseDay&&r)setTimeout(()=>{render();toast('오늘 목표 시간을 채웠어요. 별이 하나 더 켜졌어요')});metWas=hit;metDay=baseDay}
+ const l=[...by].sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...l.map(x=>x[1]));const T=l.reduce((a,x)=>a+Math.floor(x[1]),0),g=goal(sel),hit=g>0&&T>=g,now=sel===baseDay;$('wn').textContent=(now?'오늘':md(sel))+' 전체';$('we').textContent=now?'오늘 잰 시간이 아직 없어요. 타이머를 켜면 과목별로 자동으로 합산돼요.':'이 날은 잰 시간이 없어요.';$('wb').textContent=clock(T);
+ $('gl').hidden=!now&&(!g||sel>baseDay);$('gset').hidden=!now;$('gl').firstElementChild.hidden=!g;$('gb').style.width=g?Math.min(100,T/g*100)+'%':0;$('gt').textContent=g?`목표 ${dur(g)} ${hit?'달성':Math.floor(T/g*100)+'%'}`:'목표를 채우면 별이 하나 더 켜져요';$('gset').textContent=g?'목표 바꾸기':'목표 시간 정하기';
+ /* 목표 달성 알림은 다른 날을 보고 있어도 오늘 기준 */
+ const ng=goal(baseDay),done=ng>0&&nowBase+(r?part(r,baseDay):0)>=ng;if(loaded){if(done&&!metWas&&metDay===baseDay&&r)setTimeout(()=>{render();toast('오늘 목표 시간을 채웠어요. 별이 하나 더 켜졌어요')});metWas=done;metDay=baseDay}
  $('we').hidden=!!l.length;
  $('sum').innerHTML=l.map(([k,t])=>{const s=k==='?'?{n:'과목 없음',g:gv(7)}:sub(k);return`<li style="${s.g}"><span>${esc(s.n)}</span><div class="tr"><b style="width:${t/mx*100}%"></b></div><span class="v">${clock(t)}</span></li>`}).join('')}
 /* 타이머: 켠 시각만 저장해 두고 지금 시각과의 차이로 잰다. 창을 닫거나 다른 기기에서 열어도 이어진다 */
@@ -419,7 +420,8 @@ function tick(){clearTimeout(tt);if(baseDay&&baseDay!==today())return render();c
  if(r){sums();tt=setTimeout(tick,1005-Math.max(0,Date.now()-r.at)%1000)}}
 function opts(){const h=subs().map(s=>`<option value="${esc(s.id)}">${esc(s.n)}</option>`).join('');
  for(const i of['ts','ej']){const e=$(i),v=e.value,n='<option value="">과목 선택 안 함</option>'+h+'<option value="+">+ 새 과목 추가</option>';if(e.dataset.h!==n){e.dataset.h=n;e.innerHTML=n;if([...e.options].some(o=>o.value===v))e.value=v}}}
-function render(){const f=document.activeElement?.id;theme();opts();cal();day();week();timer();if(f&&document.activeElement?.id!==f)$(f)?.focus({preventScroll:true})}
+/* 오늘을 보고 있다가 날짜가 바뀌면 새 오늘로 따라간다. 무언가 적거나 고치는 중이면 그대로 둔다 */
+function render(){const T=today();if(baseDay&&baseDay!==T&&sel===clamp(baseDay)&&!$('tt').value.trim()&&!document.querySelector('dialog[open]'))sel=clamp(T);const f=document.activeElement?.id;theme();opts();cal();day();week();timer();if(f&&document.activeElement?.id!==f)$(f)?.focus({preventScroll:true})}
 const pick=(d,foc)=>{sel=clamp(d);render();if(foc)$('d'+sel)?.focus()};
 
 /* ---------- 조작 ---------- */
