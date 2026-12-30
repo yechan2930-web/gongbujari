@@ -454,7 +454,7 @@ $('tl').onchange=e=>{const id=e.target.dataset.t,v=items.get(id),c=e.target.chec
 $('bl').onchange=e=>{const id=e.target.dataset.b,v=items.get(id);if(v){const l=(v.dn||[]).filter(d=>d!==sel);if(e.target.checked)l.push(sel);tx([[id,{...v,dn:l}]]);const w=items.get(v.t);if(e.target.checked&&w&&!w.rep&&!w.dn)toast('이 할 일도 다 끝냈나요?',()=>tx([[v.t,{...w,dn:true}]]),'할 일 체크')}};
 let cur=null;
 const open=id=>{const nw=id==='new',v=nw?{k:'b'}:items.get(id);if(!v)return;cur=id;const b=v.k==='b';$('dh').textContent=nw?'빠뜨린 시간 추가':b?'시간 기록 수정':'할 일 수정';$('et').value=v.txt||'';$('ej').value=v.sub||'';$('ed').min=S;$('ed').max=E;$('ed').value=sel;$('err').textContent='';
- const l=nw?todos(sel):[];$('elw').hidden=!l.length;$('elt').innerHTML='<option value="">직접 적기</option>'+l.map(([i,t])=>`<option value="${esc(i)}">${esc(t.txt)}</option>`).join('');
+ const l=nw?todos(sel):[];$('elw').hidden=!l.length;$('elt').innerHTML='<option value="">직접 적기</option>'+l.map(([i,t])=>`<option value="${esc(i)}">${esc((sub(t.sub)?`[${sub(t.sub).n}] `:'')+t.txt)}</option>`).join('');
  $('etw').hidden=!b;$('escw').hidden=!v.rep;$('esc').value='one';$('er').value=v.rep||'';if(b){$('es').value=nw?'':hm(v.s);$('ee').value=nw?'':v.s===0&&v.e===1440?'24:00':hm(v.e)}tell();$('erw').hidden=b||!!v.rep;$('edel').hidden=nw;$('dlg').showModal()};
 $('badd').onclick=()=>loaded?open('new'):toast('아직 불러오는 중이에요');
 $('elt').onchange=()=>{const v=items.get($('elt').value);if(v){$('et').value=v.txt;$('ej').value=known(v.sub)==='?'?'':v.sub}};
