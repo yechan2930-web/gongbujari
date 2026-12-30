@@ -318,7 +318,10 @@ $('tun').onclick=()=>{$('toast').hidden=true;undo?.()};
 
 /* ---------- 데이터 읽기 ---------- */
 /* 과목은 직접 추가한 것만. 예전 기본 과목은 이미 기록에 쓴 것만 남긴다 */
-const subs=()=>{const s=items.get('settings')?.subs;if(Array.isArray(s))return s;const u=new Set([...items.values()].map(v=>v.sub));return OLD.filter(o=>u.has(o[0])).map(([id,n,c])=>({id,n,c}))};
+/* 과목 순서는 이름을 보고 고정: 국어, 수학, 영어, 한국사, 사회, 과학. 모르는 이름은 그 뒤에 추가한 순서로 */
+const ORD=[/국어/,/문학/,/독서|비문학/,/화언|화법|언매|언어|문법|작문|매체/,/공통수학|공수|^수학|^수[1-9ⅠⅡ]/,/대수/,/미적분?(2|Ⅱ|II)/,/미적/,/확통|확률|통계/,/기하/,/수학/,/영어|영독|영단어/,/한국사/,/통합사회|통사|^사회$/,/지리|한지|세지|세계사|동아시아|동사|역사|경제|정치|정법|법과|사회|사문|윤리|생윤|윤사/,/통합과학|통과|^과학$/,/물리|^물[1-9ⅠⅡ]|역학|전자기|전양/,/화학|^화[1-9ⅠⅡ]|화반|물질과/,/생명|생물|^생[1-9ⅠⅡ]|세포/,/지구|^지[1-9ⅠⅡ]|행성|우주/,/과학/];
+const PLACE=ORD.map((_,i)=>i===6?8.5:i),place=n=>{const i=ORD.findIndex(r=>r.test(n.replace(/\s/g,'')));return i<0?99:PLACE[i]},sorted=new WeakMap();
+const subs=()=>{const s=items.get('settings')?.subs;if(Array.isArray(s)){let l=sorted.get(s);if(!l)sorted.set(s,l=s.map(x=>[place(x.n),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]));return l}const u=new Set([...items.values()].map(v=>v.sub));return OLD.filter(o=>u.has(o[0])).map(([id,n,c])=>({id,n,c}))};
 const sub=id=>{const s=subs().find(x=>x.id===id);return s?{n:s.n,g:gv(s.c)}:id?{n:'지운 과목',g:gv(7)}:null};
 const len=b=>b.sec??(b.e-b.s)*60;
 const spent=(id,d)=>{let m=0;for(const v of items.values())if(v.k==='b'&&v.t===id&&(!d||v.d===d))m+=len(v)*(v.rep?(v.dn||[]).length:1);return m};
