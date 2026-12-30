@@ -329,7 +329,7 @@ const spent=(id,d)=>{let m=0;for(const v of items.values())if(v.k==='b'&&v.t===i
 const index=()=>{if(ix)return ix;ix={t:new Map(),b:new Map(),rt:[],rb:[],rank:new Map(subs().map((x,i)=>[x.id,i]))};for(const x of items){const v=x[1],k=v.k;if(k!=='t'&&k!=='b')continue;if(v.rep)ix['r'+k].push(x);else{const l=ix[k].get(v.d);l?l.push(x):ix[k].set(v.d,[x])}}return ix};
 const on=(k,d)=>[...(index()[k].get(d)||[]),...index()['r'+k].filter(x=>occ(x[1],d))];
 /* 같은 과목끼리 과목 목록 순서로 묶고, 그 안에서는 적은 순서로. 과목이 없거나 지운 과목이면 맨 아래 */
-const byS=(a,b)=>{const r=index().rank,k=v=>r.get(v.sub)??1e3;return k(a[1])-k(b[1])||a[1].o-b[1].o};
+const rk=k=>index().rank.get(k)??1e3,byS=(a,b)=>rk(a[1].sub)-rk(b[1].sub)||a[1].o-b[1].o;
 /* 반복 할 일은 한 항목에 끝낸 날짜 목록(dn)을 두고, 여기서는 그날 끝냈는지로 바꿔 준다 */
 const todos=d=>on('t',d).map(([id,v])=>[id,v.rep?{...v,dn:!!v.dn?.includes(d)}:v]).sort(byS);
 const occ=(b,d)=>{if(d<b.d||b.x?.includes(d)||(b.u&&d>b.u))return false;if(!b.rep)return d===b.d;const w=wd(d);return b.rep==='d'||(b.rep==='wd'?w>0&&w<6:w===wd(b.d))};
@@ -391,7 +391,8 @@ function day(){const t=todos(sel),b=blocks(sel),n=t.filter(x=>x[1].dn).length;
  const lo=Math.min(360,...b.map(x=>Math.floor(x.s/180)*180)),hi=Math.max(1440,...b.map(x=>Math.ceil(x.e/180)*180)),pc=m=>(m-lo)/(hi-lo)*100;
  $('strip').innerHTML=b.map(x=>{const s=sub(x.sub)||{n:'',g:gv(7)},w=pc(x.e)-pc(x.s);return`<b class="${did(x)?'dn':''}" style="${s.g};left:${pc(x.s)}%;width:${w}%">${w>=s.n.length*4+2?esc(s.n):''}</b>`}).join('');
  let ax='';const st=hi-lo>1260?360:180;for(let m=lo;m<=hi;m+=st)ax+=`<span style="left:${pc(m)}%">${m>1440?m/60-24:m/60}시</span>`;$('ax').innerHTML=ax;
- $('bl').innerHTML=b.map(x=>{const i=esc(x.id);return`<li>${x.rep?`<label class="ck"><input type="checkbox" id="c-${i}" data-b="${i}" ${x.done?'checked':''} aria-label="${hm(x.s)} ${esc(x.txt)} 완료"></label>`:''}<button class="tx" id="e-${i}" data-e="${i}" title="눌러서 수정"><span class="num tm">${clock(len(x))} <span class="soft">${hm(x.s)} – ${x.e>1440?'다음 날 ':''}${hm(x.e)}${x.rep?' · '+REP.find(r=>r[0]===x.rep)?.[1]:''}</span></span>${chip(x.sub)}<span class="w">${esc(x.txt)}</span></button><button class="plain del" id="x-${i}" data-x="${i}" aria-label="${hm(x.s)} 기록 삭제">×</button></li>`}).join('')}
+ /* 막대는 시간순, 아래 목록은 할 일과 같은 과목 순서. 같은 과목 안에서는 시간순 */
+ $('bl').innerHTML=[...b].sort((x,y)=>rk(x.sub)-rk(y.sub)).map(x=>{const i=esc(x.id);return`<li>${x.rep?`<label class="ck"><input type="checkbox" id="c-${i}" data-b="${i}" ${x.done?'checked':''} aria-label="${hm(x.s)} ${esc(x.txt)} 완료"></label>`:''}<button class="tx" id="e-${i}" data-e="${i}" title="눌러서 수정"><span class="num tm">${clock(len(x))} <span class="soft">${hm(x.s)} – ${x.e>1440?'다음 날 ':''}${hm(x.e)}${x.rep?' · '+REP.find(r=>r[0]===x.rep)?.[1]:''}</span></span>${chip(x.sub)}<span class="w">${esc(x.txt)}</span></button><button class="plain del" id="x-${i}" data-x="${i}" aria-label="${hm(x.s)} 기록 삭제">×</button></li>`}).join('')}
 /* 합계 창: 고른 날 하루 공부한 전체 시간과 과목별 시간. 켜져 있는 타이머의 시간도 매초 더해 보여 준다 */
 let base=new Map(),dayBase=0,nowBase=0,baseDay='',metDay='',metWas=false;
 const known=id=>subs().some(x=>x.id===id)?id:'?';
@@ -399,7 +400,7 @@ function week(){base=new Map();baseDay=today();for(const b of blocks(sel))if(did
  dayBase=tot(blocks(sel));nowBase=tot(blocks(baseDay));sums()}
 function sums(){if(baseDay!==today())return week();const by=new Map(base),r=run();let D=dayBase;if(r){const k=known(r.sub),t=part(r,sel);if(t)by.set(k,(by.get(k)||0)+t);D+=t}
  $('bc').textContent=D?'이 날 합계 '+clock(D):'';
- const rk=k=>index().rank.get(k)??1e3,l=[...by].sort((a,b)=>rk(a[0])-rk(b[0])),mx=Math.max(1,...l.map(x=>x[1]));const T=l.reduce((a,x)=>a+Math.floor(x[1]),0),g=goal(sel),hit=g>0&&T>=g,now=sel===baseDay;$('wn').textContent=(now?'오늘':md(sel))+' 전체';$('we').textContent=now?'오늘 잰 시간이 아직 없어요. 타이머를 켜면 과목별로 자동으로 합산돼요.':'이 날은 잰 시간이 없어요.';$('wb').textContent=clock(T);
+ const l=[...by].sort((a,b)=>rk(a[0])-rk(b[0])),mx=Math.max(1,...l.map(x=>x[1]));const T=l.reduce((a,x)=>a+Math.floor(x[1]),0),g=goal(sel),hit=g>0&&T>=g,now=sel===baseDay;$('wn').textContent=(now?'오늘':md(sel))+' 전체';$('we').textContent=now?'오늘 잰 시간이 아직 없어요. 타이머를 켜면 과목별로 자동으로 합산돼요.':'이 날은 잰 시간이 없어요.';$('wb').textContent=clock(T);
  $('gl').hidden=!now&&(!g||sel>baseDay);$('gset').hidden=!now;$('gl').firstElementChild.hidden=!g;$('gb').style.width=g?Math.min(100,T/g*100)+'%':0;$('gt').textContent=g?`목표 ${dur(g)} ${hit?'달성':Math.floor(T/g*100)+'%'}`:'목표를 채우면 별이 하나 더 켜져요';$('gset').textContent=g?'목표 바꾸기':'목표 시간 정하기';
  /* 목표 달성 알림은 다른 날을 보고 있어도 오늘 기준 */
  const ng=goal(baseDay),done=ng>0&&nowBase+(r?part(r,baseDay):0)>=ng;if(loaded){if(done&&!metWas&&metDay===baseDay&&r)setTimeout(()=>{render();toast('오늘 목표 시간을 채웠어요. 별이 하나 더 켜졌어요')});metWas=done;metDay=baseDay}
