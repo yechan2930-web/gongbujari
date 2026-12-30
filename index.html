@@ -399,7 +399,7 @@ function week(){base=new Map();baseDay=today();for(const b of blocks(sel))if(did
  dayBase=tot(blocks(sel));nowBase=tot(blocks(baseDay));sums()}
 function sums(){if(baseDay!==today())return week();const by=new Map(base),r=run();let D=dayBase;if(r){const k=known(r.sub),t=part(r,sel);if(t)by.set(k,(by.get(k)||0)+t);D+=t}
  $('bc').textContent=D?'이 날 합계 '+clock(D):'';
- const l=[...by].sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...l.map(x=>x[1]));const T=l.reduce((a,x)=>a+Math.floor(x[1]),0),g=goal(sel),hit=g>0&&T>=g,now=sel===baseDay;$('wn').textContent=(now?'오늘':md(sel))+' 전체';$('we').textContent=now?'오늘 잰 시간이 아직 없어요. 타이머를 켜면 과목별로 자동으로 합산돼요.':'이 날은 잰 시간이 없어요.';$('wb').textContent=clock(T);
+ const rk=k=>index().rank.get(k)??1e3,l=[...by].sort((a,b)=>rk(a[0])-rk(b[0])),mx=Math.max(1,...l.map(x=>x[1]));const T=l.reduce((a,x)=>a+Math.floor(x[1]),0),g=goal(sel),hit=g>0&&T>=g,now=sel===baseDay;$('wn').textContent=(now?'오늘':md(sel))+' 전체';$('we').textContent=now?'오늘 잰 시간이 아직 없어요. 타이머를 켜면 과목별로 자동으로 합산돼요.':'이 날은 잰 시간이 없어요.';$('wb').textContent=clock(T);
  $('gl').hidden=!now&&(!g||sel>baseDay);$('gset').hidden=!now;$('gl').firstElementChild.hidden=!g;$('gb').style.width=g?Math.min(100,T/g*100)+'%':0;$('gt').textContent=g?`목표 ${dur(g)} ${hit?'달성':Math.floor(T/g*100)+'%'}`:'목표를 채우면 별이 하나 더 켜져요';$('gset').textContent=g?'목표 바꾸기':'목표 시간 정하기';
  /* 목표 달성 알림은 다른 날을 보고 있어도 오늘 기준 */
  const ng=goal(baseDay),done=ng>0&&nowBase+(r?part(r,baseDay):0)>=ng;if(loaded){if(done&&!metWas&&metDay===baseDay&&r)setTimeout(()=>{render();toast('오늘 목표 시간을 채웠어요. 별이 하나 더 켜졌어요')});metWas=done;metDay=baseDay}
