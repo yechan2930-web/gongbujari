@@ -323,10 +323,12 @@ const sub=id=>{const s=subs().find(x=>x.id===id);return s?{n:s.n,g:gv(s.c)}:id?{
 const len=b=>b.sec??(b.e-b.s)*60;
 const spent=(id,d)=>{let m=0;for(const v of items.values())if(v.k==='b'&&v.t===id&&(!d||v.d===d))m+=len(v)*(v.rep?(v.dn||[]).length:1);return m};
 /* 날짜마다 모든 기록을 훑지 않도록 하루 단위로 나눠 둔다. 기록이 바뀌면 다시 만든다 */
-const index=()=>{if(ix)return ix;ix={t:new Map(),b:new Map(),rt:[],rb:[]};for(const x of items){const v=x[1],k=v.k;if(k!=='t'&&k!=='b')continue;if(v.rep)ix['r'+k].push(x);else{const l=ix[k].get(v.d);l?l.push(x):ix[k].set(v.d,[x])}}return ix};
+const index=()=>{if(ix)return ix;ix={t:new Map(),b:new Map(),rt:[],rb:[],rank:new Map(subs().map((x,i)=>[x.id,i]))};for(const x of items){const v=x[1],k=v.k;if(k!=='t'&&k!=='b')continue;if(v.rep)ix['r'+k].push(x);else{const l=ix[k].get(v.d);l?l.push(x):ix[k].set(v.d,[x])}}return ix};
 const on=(k,d)=>[...(index()[k].get(d)||[]),...index()['r'+k].filter(x=>occ(x[1],d))];
+/* 같은 과목끼리 과목 목록 순서로 묶고, 그 안에서는 적은 순서로. 과목이 없거나 지운 과목이면 맨 아래 */
+const byS=(a,b)=>{const r=index().rank,k=v=>r.get(v.sub)??1e3;return k(a[1])-k(b[1])||a[1].o-b[1].o};
 /* 반복 할 일은 한 항목에 끝낸 날짜 목록(dn)을 두고, 여기서는 그날 끝냈는지로 바꿔 준다 */
-const todos=d=>on('t',d).map(([id,v])=>[id,v.rep?{...v,dn:!!v.dn?.includes(d)}:v]).sort((a,b)=>a[1].o-b[1].o);
+const todos=d=>on('t',d).map(([id,v])=>[id,v.rep?{...v,dn:!!v.dn?.includes(d)}:v]).sort(byS);
 const occ=(b,d)=>{if(d<b.d||b.x?.includes(d)||(b.u&&d>b.u))return false;if(!b.rep)return d===b.d;const w=wd(d);return b.rep==='d'||(b.rep==='wd'?w>0&&w<6:w===wd(b.d))};
 const blocks=d=>on('b',d).map(([id,v])=>({id,...v,s:+v.s,e:+v.e,done:!!v.dn?.includes(d)})).sort((a,b)=>a.s-b.s||a.e-b.e);
 /* 예전에 반복으로 넣어 둔 계획은 체크한 날만 공부한 시간으로 센다 */
