@@ -117,6 +117,7 @@ main{max-width:1240px;margin:auto;padding:18px max(4vw,16px) 48px;display:grid;g
 #gl{margin-top:6px}#gl .tr{height:10px;border-radius:6px;background:var(--tint);overflow:hidden}#gl .tr b{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--rim),var(--leaf))}#gl .row{justify-content:space-between;margin-top:6px}#gl .row button{min-height:44px;font-size:15px}
 #sum .v{font-variant-numeric:tabular-nums;text-align:right}
 </style>
+<nav id="tabs" aria-label="화면" hidden><button id="v-plan" data-v="plan">플래너</button><button id="v-stats" data-v="stats">통계</button></nav>
 <main id="app" hidden>
 <section id="timer" aria-label="타이머"><p id="clk" class="num" role="timer">0:00:00</p><p id="tn"></p>
 <button id="tgo" class="go">시작</button>
@@ -184,6 +185,39 @@ input[type=date]{-webkit-appearance:none;appearance:none;padding:0 8px;text-alig
 #foot .row{flex-wrap:wrap}
 </style>
 </main>
+<style>
+#tabs{max-width:1240px;margin:auto;padding:6px max(4vw,16px) 0;display:flex;gap:26px;border-bottom:1px solid var(--line)}
+#tabs button{border:0;border-radius:0;background:none;min-height:48px;padding:0 4px;font-size:17px;color:var(--soft);border-bottom:3px solid transparent;margin-bottom:-1px}
+#tabs button[aria-current]{color:var(--ink);font-weight:600;border-color:var(--rim)}
+#report{max-width:1240px;margin:auto;padding:22px max(4vw,16px) 88px;display:grid;grid-template-columns:minmax(0,1fr);gap:30px;align-items:start}
+@media(min-width:900px){#report{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);column-gap:44px}#rbar{grid-column:1/3}}
+#rbar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+#rlab{font-size:24px;padding:0 4px}
+#rdate{display:flex;gap:10px;align-items:end;flex-wrap:wrap}#rdate label{width:160px}#rerr{color:var(--red);flex-basis:100%}#rerr:empty{display:none}
+#rtot{font-size:clamp(36px,8vw,50px);margin:6px 0 4px}
+#rst{display:flex;flex-wrap:wrap;gap:10px 28px;margin:16px 0 0}#rst div{display:grid}#rst dt{font-size:14px;color:var(--soft)}#rst dd{margin:0;font-size:18px;font-weight:600}
+#plot{position:relative;height:190px;margin:26px 0 0 58px;border-bottom:1px solid var(--soft)}
+#plot .gl{position:absolute;left:0;right:0;border-top:1px solid var(--line)}#plot .gl span{position:absolute;right:calc(100% + 8px);top:-10px;font-size:13px;color:var(--soft);white-space:nowrap}
+#bars{position:absolute;inset:0;display:flex}
+#bars button{flex:1;border:0;border-radius:0;background:none;padding:0;min-height:0;height:100%;display:flex;align-items:flex-end;justify-content:center;position:relative}
+#bars b{display:block;width:min(24px,calc(100% - 2px));background:var(--rim);border-radius:4px 4px 0 0;opacity:.72}
+#bars button:hover b,#bars button[aria-pressed=true] b{opacity:1}#bars button[aria-pressed=true]{background:var(--tint)}
+#bx{display:flex;margin-left:58px;font-size:13px;color:var(--soft);height:22px}#bx span{flex:1;text-align:center;white-space:nowrap;display:flex;justify-content:center}#bx .t{color:var(--ink);font-weight:600}
+#rday{min-height:76px;margin-top:10px;background:var(--tint);border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between}#rday button{flex:none}
+#rtab{margin-top:14px}#rtab summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--soft);font-size:15px}#rtab table{width:100%;border-collapse:collapse}#rtab td,#rtab th{border-top:1px solid var(--line);padding:7px 0;text-align:left;font-weight:400}#rtab td{text-align:right;font-variant-numeric:tabular-nums}
+#rsub li{display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr) 104px;gap:2px 12px;padding:9px 0}#rsub .tr{height:16px;background:var(--tint);border-radius:4px;overflow:hidden}#rsub .tr b{display:block;height:100%;border-radius:0 4px 4px 0;background:linear-gradient(90deg,var(--a),var(--b) 55%,var(--l))}
+#rsub .v{text-align:right;font-variant-numeric:tabular-nums}#rsub .d{grid-column:2/4;font-size:14px;color:var(--soft)}#rsub .z{color:var(--soft)}
+</style>
+<section id="report" aria-label="통계" hidden>
+<div id="rbar"><div class="seg" role="group" aria-label="통계 기간"><button id="r-w" data-r="w">주간</button><button id="r-m" data-r="m">월간</button><button id="r-c" data-r="c">기간 설정</button></div>
+<div id="rnav" class="row nav"><button id="rprev" aria-label="이전 기간">‹</button><h2 id="rlab"></h2><button id="rnext" aria-label="다음 기간">›</button></div>
+<div id="rdate"><label class="f">시작<input type="date" id="rfrom"></label><label class="f">끝<input type="date" id="rto"></label><p id="rerr" role="alert"></p></div></div>
+<div><h3>공부 시간</h3><p id="rtot" class="num"></p><p id="rcmp" class="soft"></p><dl id="rst"></dl>
+<div id="plot"><div id="gls" aria-hidden="true"></div><div id="bars" role="group" aria-label="날짜별 공부 시간"></div></div><div id="bx" aria-hidden="true"></div>
+<div id="rday"><p id="rtxt" aria-live="polite"></p><button id="rgo">이 날 보기</button></div>
+<details id="rtab"><summary>표로 보기</summary><table><tbody id="rrows"></tbody></table></details></div>
+<div><h3>과목별 시간</h3><ul id="rsub"></ul></div>
+</section>
 <footer id="foot" hidden><div id="acct" hidden><h3>내 계정</h3><p id="who" class="soft"></p><button id="gout">로그아웃</button></div>
 <h3>내 기록 보관</h3><p class="soft" id="keep"></p>
 <div class="row"><button id="bout">백업 파일 저장</button><button id="bin">백업 불러오기</button><button id="inst" hidden>앱으로 설치</button><input type="file" id="bf" accept=".json,application/json" aria-label="백업 파일" hidden></div></footer>
@@ -242,7 +276,8 @@ const ALL=[];for(let d=G0;d<=E;d=add(d,1))ALL.push(d);
 const items=new Map(),failed=new Map(),LS='winter-planner-v1';let ix=null,cloud=null,loaded=false,bad='',wait=false,stale=false;
 const stat=()=>{const s=$('stat');s.textContent=bad||(!loaded?'불러오는 중':!cloud?'이 브라우저에 자동 저장됨':!navigator.onLine||(stale&&!wait)?(wait?'인터넷 없음. 연결되면 계정에 저장돼요':'인터넷 없이 보는 중'):wait?'계정에 저장 중':'계정에 자동 저장됨');
  if(bad&&failed.size){const b=document.createElement('button');b.id='retry';b.textContent='다시 저장';b.onclick=flush;s.append(b)}};
-const show=v=>{$('login').hidden=v!=='login';$('app').hidden=$('foot').hidden=v!=='app'};
+let where='',view=location.hash==='#stats'?'stats':'plan';
+const show=v=>{where=v;const a=v==='app';$('login').hidden=v!=='login';$('tabs').hidden=!a;$('app').hidden=$('foot').hidden=!a||view!=='plan';$('report').hidden=!a||view!=='stats';for(const b of $('tabs').children)b.dataset.v===view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')};
 const take=docs=>{ix=null;items.clear();for(const[id,v]of[...docs,...failed])v?items.set(id,v):items.delete(id)};
 const save=ops=>{ix=null;for(const[id,v]of ops)v?items.set(id,v):items.delete(id);if(cloud)return cloud.write(ops);for(const[id,v]of ops){failed.delete(id);failed.set(id,v)}flush()};
 /* 브라우저 저장: 다른 탭에서 바꾼 내용을 덮지 않도록 매번 읽고 바뀐 항목만 고쳐 쓴다 */
@@ -409,6 +444,42 @@ function sums(){if(baseDay!==today())return week();const by=new Map(base),r=run(
  const ng=goal(baseDay),done=ng>0&&nowBase+(r?part(r,baseDay):0)>=ng;if(loaded){if(done&&!metWas&&metDay===baseDay&&r)setTimeout(()=>{render();toast('오늘 목표 시간을 채웠어요. 별이 하나 더 켜졌어요')});metWas=done;metDay=baseDay}
  $('we').hidden=!!l.length;
  $('sum').innerHTML=l.map(([k,t])=>{const s=k==='?'?{n:'과목 없음',g:gv(7)}:sub(k);return`<li style="${s.g}"><span>${esc(s.n)}</span><div class="tr"><b style="width:${t/mx*100}%"></b></div><span class="v">${clock(t)}</span></li>`}).join('')}
+/* ---------- 통계 ---------- */
+/* 주간, 월간, 직접 정한 기간. 켜 둔 타이머의 시간도 더한다 */
+let span0='w',at=clamp(today()),rg=null,chosen='';try{const r=JSON.parse(localStorage.getItem(LS+'-stats'));if(/^[wmc]$/.test(r?.k))span0=r.k;if(/^\d{4}-\d\d-\d\d$/.test(r?.a)&&/^\d{4}-\d\d-\d\d$/.test(r?.b)&&r.a>=S&&r.b<=E&&r.a<=r.b)rg=[r.a,r.b]}catch(e){}
+const keepR=()=>{try{localStorage.setItem(LS+'-stats',JSON.stringify({k:span0,a:rg?.[0],b:rg?.[1]}))}catch(e){}};
+const first=d=>d.slice(0,8)+'01',last=d=>add(first(add(first(d),31)),-1),gap=(a,b)=>Math.round((ut(b)-ut(a))/DAY)+1,lo=(a,b)=>a<b?a:b,hi=(a,b)=>a>b?a:b;
+const each=(a,b)=>{const l=[];for(let d=a;d<=b;d=add(d,1))l.push(d);return l};
+const bySub=l=>{const m=new Map(),r=run();for(const d of l){for(const b of blocks(d))if(did(b)){const k=known(b.sub);m.set(k,(m.get(k)||0)+len(b))}if(r){const t=part(r,d);if(t){const k=known(r.sub);m.set(k,(m.get(k)||0)+t)}}}return m};
+const all=m=>[...m.values()].reduce((a,x)=>a+x,0),hmm=t=>t<60?(t>0?'1분 미만':'0분'):dur(t),nm=k=>k==='?'?'과목 없음':sub(k).n,list=m=>[...m].sort((a,b)=>rk(a[0])-rk(b[0])).map(([k,t])=>nm(k)+' '+hmm(t)).join(', ');
+const recent=()=>{let m='';for(const v of items.values())if(v.k==='b'&&(!m||v.d<m))m=v.d;return clamp(m||S)};
+function report(){if(view!=='stats')return;const T=clamp(today()),c=span0==='c';if(c&&!rg)rg=[lo(recent(),T),T];
+ const a0=c?rg[0]:span0==='w'?mon(at):first(at),b0=c?rg[1]:span0==='w'?add(a0,6):last(at),a=hi(a0,S),b=lo(b0,E),end=lo(b,T),past=end>=a?each(a,end):[],n=past.length,m=bySub(past),sum=all(m);
+ for(const e of document.querySelectorAll('#rbar .seg button'))e.setAttribute('aria-pressed',e.dataset.r===span0);
+ $('rnav').hidden=c;$('rdate').hidden=!c;$('rlab').textContent=span0==='w'?md(a0)+' – '+(mo(a0)===mo(b0)?dd(b0)+'일':md(b0)):a0.slice(0,4)+'년 '+mo(a0)+'월';$('rprev').disabled=a0<=S;$('rnext').disabled=b0>=T;
+ if(c)for(const[i,v]of[['rfrom',a],['rto',b]]){$(i).min=S;$(i).max=E;if(document.activeElement!==$(i))$(i).value=v}
+ $('rtot').textContent=hmm(sum);
+ /* 비교: 아직 진행 중이면 지난 기간도 같은 날수만큼만. 지난 기간이 플래너 시작 전과 걸치면 비교하지 않는다 */
+ const p0=c?'':span0==='w'?add(a0,-7):first(add(a0,-1)),go=b0>T,p1=p0&&(go?lo(add(p0,n-1),add(a0,-1)):add(a0,-1)),pm=p0&&p0>=S&&n?bySub(each(p0,p1)):null,was=pm&&all(pm),W=span0==='w'?'지난주':'지난달',
+  P=W+(go?' 같은 기간('+(span0==='w'?WD[wd(p0)]+(p0===p1?'':'–'+WD[wd(p1)]):dd(p0)+(p0===p1?'':'–'+dd(p1))+'일')+')':''),df=t=>t>0?hmm(t)+' 많아요':hmm(-t)+' 적어요';
+ $('rcmp').textContent=pm?was?sum===was?P+'만큼 했어요':`${P}보다 ${df(sum-was)}`:W+(go?' 같은 기간':'')+'에는 기록이 없어요':'';$('rcmp').hidden=!pm;
+ const td=past.flatMap(d=>todos(d)),gd=past.filter(d=>goal(d)>0),st=[['하루 평균',n?hmm(sum/n):'0분',n?n+'일 기준':''],['공부한 날',past.filter(d=>tot(blocks(d))+live(d)>0).length+'일',''],...(gd.length?[['목표 달성',gd.filter(met).length+'일','']]:[]),['끝낸 할 일',td.length?`${td.length}개 중 ${td.filter(x=>x[1].dn).length}개`:'없음','']];
+ $('rst').innerHTML=st.map(x=>`<div><dt>${x[0]}${x[2]?` (${x[2]})`:''}</dt><dd>${x[1]}</dd></div>`).join('');
+ /* 막대: 31일까지는 날마다, 반년까지는 주마다, 그보다 길면 달마다 */
+ const N=gap(a,b),u=N<=31?'d':N<=186?'w':'m',D=u==='d'&&!c&&span0==='w'?each(a0,b0):each(a,b),B=[];for(const d of D){const k=u==='d'?d:u==='w'?mon(d):first(d),l=B[B.length-1];l?.k===k?l.l.push(d):B.push({k,l:[d]})}
+ for(const x of B){x.m=bySub(x.l.filter(d=>d<=T&&d>=S));x.t=all(x.m);const e=x.l[x.l.length-1];x.n=u==='d'?md(x.k)+' '+WD[wd(x.k)]+'요일':u==='m'?x.k.slice(0,4)+'년 '+mo(x.k)+'월':md(x.l[0])+(x.l[0]===e?'':' – '+md(e));x.f=x.l[0]>T||e<S}
+ const mx=Math.max(600,...B.map(x=>x.t))/60,sp=[5,10,20,30,60,120,180,240,360,600,1200,1800,3000,6000].find(x=>mx/x<=4)||12000,topM=Math.ceil(mx/sp)*sp,G=[];for(let g=sp;g<=topM;g+=sp)G.push(g);
+ $('gls').innerHTML=G.map(g=>`<div class="gl" style="bottom:${g/topM*100}%"><span>${dur(g*60)}</span></div>`).join('');
+ if(!B.some(x=>x.k===chosen&&!x.f))chosen='';
+ $('bars').innerHTML=B.map(x=>`<button id="q${x.k}" data-k="${x.k}" aria-pressed="${x.k===chosen}" ${x.f?'disabled':''} aria-label="${x.n}, ${hmm(x.t)}"><b style="height:${x.t?Math.max(1.5,x.t/60/topM*100):0}%"></b></button>`).join('');
+ const wk=u==='d'&&N<=7,sk=u==='d'?1:Math.ceil(B.length/9);$('bx').innerHTML=B.map((x,i)=>{const y=dd(x.k);return`<span class="${u==='d'&&x.k===T?'t':''}">${u==='m'?mo(x.k)+'월':u==='w'?i%sk?'':mo(x.l[0])+'/'+dd(x.l[0]):wk?WD[wd(x.k)]+' '+y:N<=14||y===1||(y%5===0&&y<30)||(y===30&&N<29)?(y===1&&i?mo(x.k)+'/1':y):''}</span>`}).join('');
+ const x=B.find(x=>x.k===chosen);$('rtxt').innerHTML=x?`<strong>${x.n} ${hmm(x.t)}</strong>${x.t?'<br><span class="soft">'+esc(list(x.m))+'</span>':''}`:`<span class="soft">막대를 누르면 ${u==='d'?'그날':u==='w'?'그 주':'그달'}의 과목별 시간이 나와요.</span>`;$('rgo').hidden=!x||u!=='d';
+ $('rrows').innerHTML=B.filter(x=>!x.f).map(x=>`<tr><th scope="row">${x.n}</th><td>${hmm(x.t)}</td></tr>`).join('');
+ /* 과목별: 한 번도 안 한 과목도 0분으로 보여 준다 */
+ const L=[...subs().map(x=>x.id),...(m.has('?')||pm?.has('?')?['?']:[])],big=Math.max(1,...m.values());
+ $('rsub').innerHTML=L.map(k=>{const t=m.get(k)||0,o=pm&&was?t-(pm.get(k)||0):null,q=[sum&&t?(t/sum*100<1?'1% 미만':Math.round(t/sum*100)+'%'):'',o===null||(!t&&!o)?'':Math.abs(o)<60?W+(go?' 같은 기간과':'와')+' 비슷해요':W+(go?' 같은 기간':'')+'보다 '+hmm(Math.abs(o))+(o>0?' 늘었어요':' 줄었어요')].filter(Boolean).join(' · ');
+  return`<li class="${t?'':'z'}" style="${k==='?'?gv(7):sub(k).g}"><span>${esc(nm(k))}</span><div class="tr"><b style="width:${t/big*100}%"></b></div><span class="v">${hmm(t)}</span>${q?`<span class="d">${q}</span>`:''}</li>`}).join('')||'<li class="z">아직 과목이 없어요. 플래너에서 과목을 추가해 주세요.</li>'}
+const goView=(v,push=true)=>{if(v===view)return;view=v;if(v==='stats'){at=clamp(today());chosen=''}if(push)try{history.pushState(null,'',v==='stats'?'#stats':location.pathname+location.search)}catch(e){}show(where);render();scrollTo(0,0)};
 /* 타이머: 켠 시각만 저장해 두고 지금 시각과의 차이로 잰다. 창을 닫거나 다른 기기에서 열어도 이어진다 */
 const ymd=n=>n.getFullYear()+'-'+p2(n.getMonth()+1)+'-'+p2(n.getDate());
 const gone=(r,now=Date.now())=>Math.min(86400,Math.max(0,Math.floor((now-r.at)/1000)));
@@ -425,17 +496,27 @@ function timer(){const r=run(),T=today(),t=todos(T).filter(x=>!x[1].dn);
  $('tn').innerHTML=r?what(r)||'과목 없이 재는 중':T<S||T>E?'오늘은 플래너 기간이 아니라서 잴 수 없어요':v?what(v):'<span class="soft">할 일을 고르고 시작하세요</span>';
  $('pk').innerHTML=t.map(([id,v])=>`<button id="p-${esc(id)}" data-p="${esc(id)}" aria-pressed="${id===pk}">${chip(v.sub)}<span class="w">${esc(v.txt)}</span></button>`).join('')||'<span class="soft">오늘 할 일을 추가하면 여기서 고를 수 있어요.</span>';
  tick()}
+let liveMin=-1;
 function tick(){clearTimeout(tt);if(baseDay&&baseDay!==today())return render();const r=run();$('clk').textContent=clock(r?gone(r):0);document.title=r?clock(gone(r))+' '+(r.txt||sub(r.sub)?.n||'공부 중'):'공부자리';
+ if(r&&view==='stats'){const t=Math.floor(all(bySub([clamp(today())]))/60);if(t!==liveMin){liveMin=t;report()}}
  if(r){sums();tt=setTimeout(tick,1005-Math.max(0,Date.now()-r.at)%1000)}}
 function opts(){const h=subs().map(s=>`<option value="${esc(s.id)}">${esc(s.n)}</option>`).join('');
  for(const i of['ts','ej']){const e=$(i),v=e.value,n='<option value="">과목 선택 안 함</option>'+h+'<option value="+">+ 새 과목 추가</option>';if(e.dataset.h!==n){e.dataset.h=n;e.innerHTML=n;if([...e.options].some(o=>o.value===v))e.value=v}}}
 /* 오늘을 보고 있다가 날짜가 바뀌면 새 오늘로 따라간다. 무언가 적거나 고치는 중이면 그대로 둔다 */
-function render(){const T=today();if(baseDay&&baseDay!==T&&sel===clamp(baseDay)&&!$('tt').value.trim()&&!document.querySelector('dialog[open]'))sel=clamp(T);const f=document.activeElement?.id;theme();opts();cal();day();week();timer();if(f&&document.activeElement?.id!==f)$(f)?.focus({preventScroll:true})}
+function render(){const T=today();if(baseDay&&baseDay!==T&&sel===clamp(baseDay)&&!$('tt').value.trim()&&!document.querySelector('dialog[open]'))sel=clamp(T);const f=document.activeElement?.id;theme();opts();cal();day();week();timer();report();if(f&&document.activeElement?.id!==f)$(f)?.focus({preventScroll:true})}
 const pick=(d,foc)=>{sel=clamp(d);render();if(foc)$('d'+sel)?.focus()};
 
 /* ---------- 조작 ---------- */
 $('grid').onclick=e=>{const b=e.target.closest('[data-d]');if(b)pick(b.dataset.d,1)};
 $('grid').onkeydown=e=>{const n={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];if(n){e.preventDefault();pick(add(sel,n),1)}};
+$('tabs').onclick=e=>{const v=e.target.dataset.v;if(v)goView(v)};
+addEventListener('popstate',()=>goView(location.hash==='#stats'?'stats':'plan',false));
+document.querySelector('#rbar .seg').onclick=e=>{const k=e.target.dataset.r;if(k){span0=k;chosen='';$('rerr').textContent='';keepR();render()}};
+const move1=n=>{at=clamp(span0==='w'?add(at,7*n):n<0?add(first(at),-1):add(last(at),1));chosen='';render()};
+$('rprev').onclick=()=>move1(-1);$('rnext').onclick=()=>move1(1);
+$('rfrom').onchange=$('rto').onchange=()=>{const a=$('rfrom').value,b=$('rto').value,no=m=>$('rerr').textContent=m;if(!a||!b)return no('시작과 끝 날짜를 모두 골라 주세요.');if(a<S||b>E||b<S||a>E)return no('날짜는 2026년 12월 16일부터 2027년 11월 18일 사이로 골라 주세요.');if(a>b)return no('시작 날짜가 끝 날짜보다 늦어요.');no('');rg=[a,b];chosen='';keepR();report()};
+$('bars').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(k){chosen=chosen===k?'':k;render()}};
+$('rgo').onclick=()=>{const d=chosen;goView('plan');pick(d)};
 $('bs').onclick=e=>{const o=e.target.dataset.o;if(o){order=o;try{localStorage.setItem(LS+'-order',o)}catch(e){}render()}};
 document.querySelector('#cal .seg').onclick=e=>{const m=e.target.dataset.m;if(m){mode=m;try{localStorage.setItem(LS+'-mode',m)}catch(e){}render()}};
 const step=n=>{if(mode==='w')return pick(add(sel,7*n));const M=DAYS.filter(d=>d===S||dd(d)===1),i=M.findIndex(x=>mo(x)===mo(sel))+n;if(M[i])pick(M[i])};
