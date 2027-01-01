@@ -15,6 +15,9 @@
 <link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark;--leaf:#8ff0c8;--red:#ff9d9d;--blue:#93c4ff;--or:#fff0bd}
+/* 색을 등록해 두면 달이 바뀔 때 서서히 바뀐다 */
+@property --bg{syntax:'<color>';inherits:true;initial-value:#0c1230}@property --tint{syntax:'<color>';inherits:true;initial-value:#171f49}@property --ink{syntax:'<color>';inherits:true;initial-value:#eef1ff}@property --soft{syntax:'<color>';inherits:true;initial-value:#b0badf}@property --line{syntax:'<color>';inherits:true;initial-value:#303b72}@property --rim{syntax:'<color>';inherits:true;initial-value:#a9b6f5}@property --s1{syntax:'<color>';inherits:true;initial-value:#070b22}@property --s2{syntax:'<color>';inherits:true;initial-value:#21317a}@property --u1{syntax:'<color>';inherits:true;initial-value:#3fe0a8}@property --u2{syntax:'<color>';inherits:true;initial-value:#4f8ff5}
+html{transition:--bg .45s ease,--tint .45s ease,--ink .45s ease,--soft .45s ease,--line .45s ease,--rim .45s ease,--s1 .45s ease,--s2 .45s ease,--u1 .45s ease,--u2 .45s ease}html[data-vt]{transition:none}
 /* 밤하늘: 달마다 그 계절 별자리와 하늘색 */
 [data-mo="12"]{--bg:#0c1230;--tint:#171f49;--ink:#eef1ff;--soft:#b0badf;--line:#303b72;--rim:#a9b6f5;--s1:#070b22;--s2:#21317a;--u1:#3fe0a8;--u2:#4f8ff5}
 [data-mo="1"]{--bg:#061b2b;--tint:#0e2c43;--ink:#eaf7ff;--soft:#a3c5d8;--line:#234b66;--rim:#8fd3ee;--s1:#03101c;--s2:#0f506c;--u1:#58ecdf;--u2:#5f8dff}
@@ -568,7 +571,7 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)'),root=document.documentE
 const smooth=(fn,dir=0,part='')=>{if(calm.matches||document.hidden)return fn();if(!document.startViewTransition){fn();for(const e of[$('app'),$('report')])if(!part&&!e.hidden)e.animate([{opacity:0},{opacity:1}],240);return}
  const n=++turn;root.dataset.vt=dir>0?'next':dir<0?'prev':'fade';part?root.dataset.part=part:delete root.dataset.part;const v=document.startViewTransition(fn),end=()=>{if(n===turn){delete root.dataset.vt;delete root.dataset.part}};v.ready.catch(()=>{});v.finished.then(end,end)};
 /* 통계 안에서 날짜를 넘길 때: 막대는 이전 길이에서 새 길이로 자라고, 나머지는 살짝 밀리며 나타난다 */
-const glide=(fn,dir,...ids)=>{if(calm.matches)return fn();const read=()=>[['#bars b','height'],['#rsub .tr b','width']].map(([q,k])=>[k,[...document.querySelectorAll(q)].map(e=>[e,e.style[k]])]),o=read();fn();const t={duration:280,easing:'cubic-bezier(.3,.1,.2,1)'};
+const glide=(fn,dir,...ids)=>{if(calm.matches)return fn();const read=()=>[['#bars b','height'],['#rsub .tr b','width'],['#sum .tr b','width'],['#gb','width']].map(([q,k])=>[k,[...document.querySelectorAll(q)].map(e=>[e,e.style[k]])]),o=read();fn();const t={duration:280,easing:'cubic-bezier(.3,.1,.2,1)'};
  read().forEach(([k,l],i)=>l.forEach(([e,v],j)=>{const w=o[i][1].length===l.length?o[i][1][j][1]:'0%';if(w!==v)e.animate([{[k]:w},{[k]:v}],t)}));
  for(const i of ids)$(i).animate([{opacity:.25,transform:`translateX(${dir*18}px)`},{opacity:1,transform:'none'}],t)};
 const goView=(v,push=true,flat=false)=>{if(v===view)return;view=v;if(v==='stats'){at=day1=clamp(today());chosen=cell=dot=''}if(push)try{history.pushState(v==='stats'?{in:1}:null,'',v==='stats'?'#stats':location.pathname+location.search)}catch(e){}const go=()=>{show(where);render();scrollTo(0,0)};flat?go():smooth(go,v==='stats'?1:-1)};
@@ -596,7 +599,12 @@ function opts(){const h=subs().map(s=>`<option value="${esc(s.id)}">${esc(s.n)}<
  for(const i of['ts','ej']){const e=$(i),v=e.value,n='<option value="">과목 선택 안 함</option>'+h+'<option value="+">+ 새 과목 추가</option>';if(e.dataset.h!==n){e.dataset.h=n;e.innerHTML=n;if([...e.options].some(o=>o.value===v))e.value=v}}}
 /* 오늘을 보고 있다가 날짜가 바뀌면 새 오늘로 따라간다. 무언가 적거나 고치는 중이면 그대로 둔다 */
 function render(){const T=today();if(baseDay&&baseDay!==T&&sel===clamp(baseDay)&&!$('tt').value.trim()&&!document.querySelector('dialog[open]'))sel=clamp(T);const f=document.activeElement?.id;theme();opts();cal();day();week();timer();report();if(f&&document.activeElement?.id!==f)$(f)?.focus({preventScroll:true})}
-const pick=(d,foc)=>{sel=clamp(d);render();if(foc)$('d'+sel)?.focus()};
+/* 날짜를 넘기면 그날 내용이 넘긴 쪽에서 들어온다. 달력은 보이는 주나 달이 바뀔 때만 움직인다 */
+const pick=(d,foc)=>{const was=sel,g=$('grid'),l0=$('lab').textContent,y0=g.scrollTop;sel=clamp(d);
+ if(sel===was||view!=='plan'||root.dataset.vt)render();else{const n=sel<was?-1:1;glide(render,n,'dt','hol','tc','tl','te','carry','bc','strip','bl','be','wn','wb','gt','sum','we');
+  if(!calm.matches){const t={duration:280,easing:'cubic-bezier(.3,.1,.2,1)'},far=$('lab').textContent!==l0,dy=g.scrollTop-y0;if(far)for(const i of['lab','grid'])$(i).animate([{opacity:.25,transform:`translateX(${n*18}px)`},{opacity:1,transform:'none'}],t);else if(Math.abs(dy)>4)g.animate([{opacity:.25},{opacity:1}],t);
+   if(mo(sel)!==mo(was))for(const i of['con','cn'])$(i).animate([{opacity:0},{opacity:1}],450)}}
+ if(foc)$('d'+sel)?.focus()};
 
 /* ---------- 조작 ---------- */
 $('grid').onclick=e=>{const b=e.target.closest('[data-d]');if(b)pick(b.dataset.d,1)};
