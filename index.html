@@ -248,6 +248,9 @@ html[data-view=stats]{--bg:#000;--tint:#1e1e20;--ink:#ececee;--soft:#a6a6ab;--li
 .tab{margin-top:14px}.tab summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--soft);font-size:15px}.tab table{width:100%;border-collapse:collapse}.tab td,.tab th{border-top:1px solid var(--line);padding:7px 0;text-align:left;font-weight:400}.tab td{text-align:right;font-variant-numeric:tabular-nums}
 #rsub li{display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr) 104px;gap:2px 12px;padding:9px 0}#rsub .tr{height:16px;background:var(--in);border-radius:4px;overflow:hidden}#rsub .tr b{display:block;height:100%;border-radius:0 4px 4px 0;background:linear-gradient(90deg,var(--a),var(--b) 55%,var(--l))}
 #rsub .v{text-align:right;font-variant-numeric:tabular-nums}#rsub .d{grid-column:2/4;font-size:14px;color:var(--soft)}#rsub .z{color:var(--soft)}
+/* 추이: 분석과 해 볼 것 */
+#anb{margin-top:2px}#anh{font-size:18px;font-weight:600;line-height:1.5;margin:14px 0 4px}#an{margin:0}#an div{border-top:1px solid var(--line);padding:11px 0}#an div:first-child{border-top:0}#an dt{font-size:14px;color:var(--soft)}#an dd{margin:2px 0 0}
+#fb{display:grid;gap:10px;margin:14px 0}#fb li{border:0;min-height:0;padding:12px 14px;border-radius:12px;background:var(--in);display:block}#fb b{display:block;font-weight:600;margin-bottom:2px}
 /* 추이: 선그래프 */
 #tbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}#tbar select{width:auto;max-width:180px}
 #tl2{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#tl2 path{fill:none;stroke:var(--rim);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}#tl2 .ar{fill:var(--rim);opacity:.12;stroke:none}#tl2 .go2{stroke-dasharray:5 5}
@@ -273,7 +276,9 @@ html[data-view=stats]{--bg:#000;--tint:#1e1e20;--ink:#ececee;--soft:#a6a6ab;--li
 <h3 id="th" style="margin-top:18px"></h3><p id="tnote" class="soft"></p>
 <div class="plot" style="height:230px"><div id="tgl" aria-hidden="true"></div><svg id="tl2" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg><div id="pts" class="hits" role="group" aria-label="기간별 공부 시간"></div></div><div id="tax" class="ax" aria-hidden="true"></div>
 <div class="pick"><p id="ttxt" aria-live="polite"></p></div>
-<details class="tab" id="ttab"><summary>표로 보기</summary><table><tbody id="trows"></tbody></table></details></div></div>
+<details class="tab" id="ttab"><summary>표로 보기</summary><table><tbody id="trows"></tbody></table></details></div>
+<div class="card" id="anc"><h3>분석</h3><p id="anb" class="soft"></p><p id="anh"></p><dl id="an"></dl></div>
+<div class="card" id="fbc"><h3>해 볼 것</h3><ul id="fb"></ul><p class="soft" id="fbn">잰 시간과 할 일 기록만으로 계산했어요. 얼마나 이해했는지는 알 수 없으니 참고로만 봐 주세요.</p></div></div>
 </section>
 <footer id="foot" hidden><div id="acct" hidden><h3>내 계정</h3><p id="who" class="soft"></p><button id="gout">로그아웃</button></div>
 <h3>내 기록 보관</h3><p class="soft" id="keep"></p>
@@ -542,7 +547,45 @@ function trend(T){for(const b of document.querySelectorAll('#tbar .seg button'))
  const i=P.findIndex(x=>x.k===dot),x=P[i],b=P[i-1],f=b&&!x.open&&b.k>=S?x.t-b.t:null,W=unit==='d'?'전날':unit==='w'?'전주':'전달';
  $('ttxt').innerHTML=`<strong>${x.n} ${hmm(x.t)}</strong>`+(f!==null?`<br><span class="soft">${Math.abs(f)<60?W+'와 비슷해요':W+'보다 '+hmm(Math.abs(f))+(f>0?' 많아요':' 적어요')}</span>`:'')+(tsub==='*'&&x.t?`<br><span class="soft">${esc(list(x.m))}</span>`:'');
  $('trows').innerHTML=P.map(x=>`<tr><th scope="row">${x.n}</th><td>${hmm(x.t)}</td></tr>`).join('')}
-function report(){if(view!=='stats')return;const T=clamp(today()),c=span0==='c';for(const e of $('rseg').children)e.setAttribute('aria-pressed',e.dataset.r===span0);$('pd').hidden=span0!=='d';$('pt').hidden=span0!=='t';$('pr').hidden=!/[wmc]/.test(span0);if(span0==='d')return dayly(T);if(span0==='t')return trend(T);if(c&&!rg)rg=[lo(recent(),T),T];
+/* 추이 분석: 어제까지의 기록만 쓴다. 최근 k일과 바로 앞 k일을 비교하고, 7일이 넘으면 요일 수가 같도록 7의 배수로 맞춘다 */
+function coach(){const y=today()>E?E:add(today(),-1),f=recent(),N0=f<=y&&[...items.values()].some(v=>v.k==='b')?gap(f,y):0,A=tsub==='*',W={d:7,w:28,m:84}[unit],few=N0<3;
+ $('anh').hidden=$('an').hidden=$('fbc').hidden=few;if(few)return void($('anb').textContent=`기록을 시작하고 3일이 지나면 분석이 나와요. 오늘을 빼고 지금 ${N0}일째예요.`);
+ const n=Math.min(W,N0),L=k=>k>7&&k%7===0?k/7+'주':k+'일',back=(k,o=0)=>each(add(y,1-k-o),add(y,-o)),get=m=>A?all(m):m.get(tsub)||0,pc=(a,b)=>Math.round(a/b*100);let k=Math.min(W,Math.floor(N0/2));if(k>7)k-=k%7;
+ const D=back(n).map(d=>{const m=bySub([d]);return{d,m,t:get(m)}}),sum=D.reduce((a,x)=>a+x.t,0),avg=sum/n,X=[],F=[],who=A?'':sub(tsub).n+' ';
+ $('anb').textContent=`${md(f)}부터 어제까지 ${N0}일의 기록으로 계산했어요. 오늘은 아직 끝나지 않아서 뺐어요.`;
+ /* 흐름 */
+ let r=avg,q=0,drop=0,rm=null,qm=null;if(k>=3){rm=bySub(back(k));qm=bySub(back(k,k));r=get(rm)/k;q=get(qm)/k;const c=r-q,same=Math.abs(c)<300||Math.abs(c)<q*.1;drop=!same&&c<0&&-c>=q*.2?-c:0;
+  $('anh').textContent=!r&&!q?`${who}공부 기록이 최근 ${L(2*k)} 동안 없어요.`:!q?`최근 ${L(k)} ${who}하루 평균은 ${hmm(r)}이에요. 그 앞 ${L(k)}에는 기록이 없어요.`:`최근 ${L(k)} ${who}하루 평균은 ${hmm(r)}, 그 앞 ${L(k)} 평균은 ${hmm(q)}이에요. `+(same?'거의 비슷해요.':c>0?`하루 ${hmm(c)} 늘었어요.`:`하루 ${hmm(-c)} 줄었어요.`)}
+ else $('anh').textContent=`최근 ${n}일 ${who}하루 평균은 ${hmm(avg)}이에요. 기록이 6일 쌓이면 앞 기간과 비교해요.`;
+ /* 꾸준함 */
+ const Z=D.filter(x=>!x.t),did1=n-Z.length;X.push(['꾸준함',`최근 ${L(n)} 중 ${did1}일 ${who}공부했어요.`+(A&&Z.length&&Z.length<=3?` 빈 날: ${Z.map(x=>md(x.d)).join(', ')}`:'')]);
+ /* 목표: 목표가 있던 날만 */
+ const H=D.filter(x=>goal(x.d)>0),hit=H.filter(x=>x.t>=goal(x.d)).length,ga=H.reduce((a,x)=>a+goal(x.d),0)/H.length,ha=H.reduce((a,x)=>a+x.t,0)/H.length,gn=goal(today());
+ if(A&&H.length)X.push(['목표',`목표가 있던 ${H.length}일 중 ${hit}일 채웠어요. 하루 평균은 ${hmm(ha)}으로 목표의 ${pc(ha,ga)}%예요.`]);
+ /* 과목 */
+ const sm=new Map();for(const x of D)for(const[i,t]of x.m)sm.set(i,(sm.get(i)||0)+t);const all1=all(sm),top=[...sm].filter(x=>x[0]!=='?').sort((a,b)=>b[1]-a[1])[0],none=subs().filter(x=>!sm.get(x.id)),names=(l,c)=>l.slice(0,c).map(x=>x.n).join(', ')+(l.length>c?` 외 ${l.length-c}과목`:'');
+ if(A&&all1){const ch=rm?subs().map(x=>({n:x.n,c:(rm.get(x.id)||0)-(qm.get(x.id)||0)})).sort((a,b)=>b.c-a.c):[],up=ch[0],dn=ch[ch.length-1];
+  X.push(['과목',[top?`${sub(top[0]).n} 공부가 전체의 ${pc(top[1],all1)}%로 가장 많아요.`:'',q&&up?.c>=1800?`앞 ${L(k)}보다 가장 늘어난 과목: ${up.n} (${hmm(up.c)})`:'',q&&dn?.c<=-1800?`가장 줄어든 과목: ${dn.n} (${hmm(-dn.c)})`:'',none.length?`최근 ${L(n)} 동안 기록이 없는 과목: ${names(none,5)}`:''].filter(Boolean).join('\n')])}
+ if(!A&&all1)X.push(['비중',`최근 ${L(n)} 전체 공부 시간의 ${pc(sum,all1)}%예요.`]);
+ /* 요일: 같은 요일이 3번 이상 쌓였을 때만 */
+ const w=Math.min(84,N0-N0%7);if(w>=21){const d7=Array(7).fill(0);for(const d of back(w))d7[wd(d)]+=get(bySub([d]))/(w/7);const o=[1,2,3,4,5,6,0].sort((a,b)=>d7[b]-d7[a]),a=o[0],z=o[6];if(d7[a]-d7[z]>=Math.max(600,d7[a]*.2)){const hi1=d7[a]-d7[o[1]]>=300?`${WD[a]}요일이 ${hmm(d7[a])}으로 가장 많`:'',lo1=d7[o[5]]-d7[z]>=300?`${WD[z]}요일이 ${hmm(d7[z])}으로 가장 적어요.`:'';if(hi1||lo1)X.push(['요일',`최근 ${w/7}주 평균으로 ${hi1}${hi1?lo1?'고, ':'아요.':''}${lo1}`])}}
+ /* 할 일 */
+ const td=D.flatMap(x=>todos(x.d)).filter(x=>A||x[1].sub===tsub),dn1=td.filter(x=>x[1].dn).length;if(td.length)X.push(['할 일',`${td.length}개 중 ${dn1}개를 끝냈어요 (${pc(dn1,td.length)}%).`]);
+ /* 해 볼 것: 급한 순서로 3개까지 */
+ const up5=t=>Math.ceil(t/300)*300;
+ if(A){if(Z.length>=Math.max(2,n/4))F.push(['빈 날 줄이기',`공부하지 않은 날이 ${L(n)} 중 ${Z.length}일이에요. 바쁜 날에는 20분만 재 보는 것부터 해 보세요.`]);
+  if(!gn)F.push(['하루 목표 정하기','플래너의 공부 시간 합계에서 하루 목표를 정하면 달성한 정도도 분석해 드려요.']);
+  else if(H.length>=3&&hit<H.length/2&&ha<ga){const low=Math.max(1800,Math.ceil(ha/1800)*1800);F.push(ha<ga*.6&&low<gn?['목표 다시 맞추기',`평균이 목표의 ${pc(ha,ga)}%예요. 목표를 ${dur(low)}으로 낮춰 먼저 채우고, 익숙해지면 다시 올리는 방법이 있어요.`]:['목표까지 조금 더',`하루에 ${dur(up5(ga-ha))} 더 하면 평균이 목표에 닿아요.`])}
+  else if(H.length>=5&&hit>=H.length*.85)F.push(['목표 올려 보기',`${H.length}일 중 ${hit}일이나 목표를 채웠어요. 여유가 있으면 하루 목표를 30분 올려 볼 만해요.`]);
+  if(none.length&&all1)F.push(['빠진 과목 넣기',`최근 ${L(n)} 동안 ${names(none,3)} 기록이 없어요. 공부해야 하는 과목이면 이번 주 할 일에 한 번씩 넣어 보세요.`]);
+  if(drop)F.push(['줄어든 시간 되찾기',`하루 ${dur(up5(drop))} 더 하면 앞 ${L(k)}만큼 돼요.`]);
+  if(td.length>=5&&dn1<td.length*.6)F.push(['할 일 줄여 적기',`할 일을 하루 평균 ${(td.length/n).toFixed(1).replace('.0','')}개 적고 ${(dn1/n).toFixed(1).replace('.0','')}개 끝냈어요. 꼭 할 것만 먼저 적어 보세요.`]);
+  if(top&&subs().length>=3&&top[1]>=all1*.5)F.push(['과목 나누기',`절반 이상의 시간이 ${sub(top[0]).n} 공부였어요. 일부러 그런 게 아니라면 다른 과목 시간을 늘려 보세요.`])}
+ else{if(!sum)F.push(['다시 시작하기',`최근 ${L(n)} 동안 기록이 없어요. 이번 주 할 일에 ${who}공부를 하나 넣어 보세요.`]);else if(drop)F.push(['줄어든 시간 되찾기',`하루 ${dur(up5(drop))} 더 하면 앞 ${L(k)}만큼 돼요.`]);
+  if(td.length>=5&&dn1<td.length*.6)F.push(['남은 할 일 정리하기',`${who}할 일이 ${td.length-dn1}개 남아 있어요. 꼭 할 것만 남기고 정리해 보세요.`])}
+ if(!F.length)F.push(['지금처럼 이어 가기',q&&r>q*1.1?'공부 시간이 늘고 있고, 따로 고칠 점은 보이지 않아요.':'기록에서 따로 고칠 점은 보이지 않아요.']);
+ $('an').innerHTML=X.map(x=>`<div><dt>${x[0]}</dt><dd>${esc(x[1]).replace(/\n/g,'<br>')}</dd></div>`).join('');$('fb').innerHTML=F.slice(0,3).map(x=>`<li><b>${x[0]}</b>${esc(x[1])}</li>`).join('')}
+function report(){if(view!=='stats')return;const T=clamp(today()),c=span0==='c';for(const e of $('rseg').children)e.setAttribute('aria-pressed',e.dataset.r===span0);$('pd').hidden=span0!=='d';$('pt').hidden=span0!=='t';$('pr').hidden=!/[wmc]/.test(span0);if(span0==='d')return dayly(T);if(span0==='t'){trend(T);return coach()}if(c&&!rg)rg=[lo(recent(),T),T];
  const a0=c?rg[0]:span0==='w'?mon(at):first(at),b0=c?rg[1]:span0==='w'?add(a0,6):last(at),a=hi(a0,S),b=lo(b0,E),end=lo(b,T),past=end>=a?each(a,end):[],n=past.length,m=bySub(past),sum=all(m);
  $('rnav').hidden=c;$('rdate').hidden=!c;$('rlab').textContent=span0==='w'?md(a0)+' – '+(mo(a0)===mo(b0)?dd(b0)+'일':md(b0)):a0.slice(0,4)+'년 '+mo(a0)+'월';$('rprev').disabled=a0<=S;$('rnext').disabled=b0>=T;
  if(c)for(const[i,v]of[['rfrom',a],['rto',b]]){$(i).min=S;$(i).max=E;if(document.activeElement!==$(i))$(i).value=v}
@@ -616,8 +659,8 @@ const moveM=n=>{day1=clamp(n<0?first(add(first(day1),-1)):add(last(day1),1));cel
 $('hg').onclick=e=>{const d=e.target.closest('button')?.dataset.d;if(d&&d!==day1){const n=d<day1?-1:1,far=mo(d)!==mo(day1);day1=d;cell='';glide(render,n,...(far?['hm','hg','hsum']:[]),'dd','db')}};
 $('tg').onclick=e=>{const i=e.target.dataset.i;if(i){cell=cell===i?'':i;render()}};
 $('dgo').onclick=()=>{const d=day1;goView('plan');pick(d)};
-document.querySelector('#tbar .seg').onclick=e=>{const u=e.target.dataset.u;if(u&&u!==unit){const n='dwm'.indexOf(u)-'dwm'.indexOf(unit);unit=u;dot='';keepR();glide(render,n,'tgl','tl2','pts','tax','ttxt')}};
-$('tsub').onchange=e=>{tsub=e.target.value;glide(render,0,'th','tgl','tl2','pts','ttxt')};$('pts').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(k){dot=k;render()}};
+document.querySelector('#tbar .seg').onclick=e=>{const u=e.target.dataset.u;if(u&&u!==unit){const n='dwm'.indexOf(u)-'dwm'.indexOf(unit);unit=u;dot='';keepR();glide(render,n,'tgl','tl2','pts','tax','ttxt','anh','an','fb')}};
+$('tsub').onchange=e=>{tsub=e.target.value;glide(render,0,'th','tgl','tl2','pts','ttxt','anh','an','fb')};$('pts').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(k){dot=k;render()}};
 $('rseg').onclick=e=>{const k=e.target.dataset.r;if(k&&k!==span0){const n='cdwmt'.indexOf(k)-'cdwmt'.indexOf(span0);span0=k;chosen='';$('rerr').textContent='';keepR();smooth(render,n,'stats')}};
 const move1=n=>{at=clamp(span0==='w'?add(at,7*n):n<0?add(first(at),-1):add(last(at),1));chosen='';glide(render,n,'rlab','rtot','rcmp','rst','gls','bx','rtxt')};
 $('rprev').onclick=()=>move1(-1);$('rnext').onclick=()=>move1(1);
