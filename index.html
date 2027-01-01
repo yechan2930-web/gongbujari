@@ -197,6 +197,16 @@ html[data-view=stats]{--bg:#000;--tint:#1e1e20;--ink:#ececee;--soft:#a6a6ab;--li
 #rback{border:0;background:none;padding:0;width:48px;height:48px;display:grid;place-items:center}#rback svg{width:26px;height:26px}
 #rseg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;max-width:620px;margin:0 auto 14px}
 #rseg button{border-radius:26px;min-height:48px;padding:0;background:#000;border-color:#2c2c30}#rseg button[aria-pressed=true]{background:var(--rim);border-color:var(--rim);color:#1a0d04;font-weight:600}
+#rseg button,.seg button,#tabs button{transition:background-color .22s ease,color .22s ease,border-color .22s ease}
+/* 화면 전환: 이전 화면과 새 화면을 겹쳐서 넘긴다 */
+::view-transition{pointer-events:none}
+::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:.3s;animation-timing-function:cubic-bezier(.3,.1,.2,1)}
+::view-transition-old(*){animation-name:vt-out}::view-transition-new(*){animation-name:vt-in}
+@keyframes vt-in{from{opacity:0;transform:translateX(var(--dx,0))}}@keyframes vt-out{to{opacity:0;transform:translateX(calc(var(--dx,0px)*-1))}}
+[data-vt=next]{--dx:28px}[data-vt=prev]{--dx:-28px}
+[data-vt][data-part]{view-transition-name:none}
+[data-part=stats] .pane{view-transition-name:pane}
+[data-part=cal] #grid{view-transition-name:grid}[data-part=cal] #day{view-transition-name:day}[data-part=cal] #foot{view-transition-name:foot}
 .pane{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
 .card{background:var(--tint);border-radius:14px;padding:18px}
 #report h3{font:600 20px/1.3 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
@@ -553,7 +563,15 @@ function report(){if(view!=='stats')return;const T=clamp(today()),c=span0==='c';
  const L=[...subs().map(x=>x.id),...(m.has('?')||pm?.has('?')?['?']:[])],big=Math.max(1,...m.values());
  $('rsub').innerHTML=L.map(k=>{const t=m.get(k)||0,o=pm&&was?t-(pm.get(k)||0):null,q=[sum&&t?(t/sum*100<1?'1% 미만':Math.round(t/sum*100)+'%'):'',o===null||(!t&&!o)?'':Math.abs(o)<60?W+(go?' 같은 기간과':'와')+' 비슷해요':W+(go?' 같은 기간':'')+'보다 '+hmm(Math.abs(o))+(o>0?' 늘었어요':' 줄었어요')].filter(Boolean).join(' · ');
   return`<li class="${t?'':'z'}" style="${k==='?'?gv(7):sub(k).g}"><span>${esc(nm(k))}</span><div class="tr"><b style="width:${t/big*100}%"></b></div><span class="v">${hmm(t)}</span>${q?`<span class="d">${q}</span>`:''}</li>`}).join('')||'<li class="z">아직 과목이 없어요. 플래너에서 과목을 추가해 주세요.</li>'}
-const goView=(v,push=true)=>{if(v===view)return;view=v;if(v==='stats'){at=day1=clamp(today());chosen=cell=dot=''}if(push)try{history.pushState(v==='stats'?{in:1}:null,'',v==='stats'?'#stats':location.pathname+location.search)}catch(e){}show(where);render();scrollTo(0,0)};
+/* 부드럽게 넘기기. part가 없으면 화면 전체, 있으면 그 부분만. 움직임 줄이기를 켠 기기에서는 바로 바꾼다 */
+const calm=matchMedia('(prefers-reduced-motion:reduce)'),root=document.documentElement;let turn=0;
+const smooth=(fn,dir=0,part='')=>{if(calm.matches||document.hidden)return fn();if(!document.startViewTransition){fn();for(const e of[$('app'),$('report')])if(!part&&!e.hidden)e.animate([{opacity:0},{opacity:1}],240);return}
+ const n=++turn;root.dataset.vt=dir>0?'next':dir<0?'prev':'fade';part?root.dataset.part=part:delete root.dataset.part;const v=document.startViewTransition(fn),end=()=>{if(n===turn){delete root.dataset.vt;delete root.dataset.part}};v.ready.catch(()=>{});v.finished.then(end,end)};
+/* 통계 안에서 날짜를 넘길 때: 막대는 이전 길이에서 새 길이로 자라고, 나머지는 살짝 밀리며 나타난다 */
+const glide=(fn,dir,...ids)=>{if(calm.matches)return fn();const read=()=>[['#bars b','height'],['#rsub .tr b','width']].map(([q,k])=>[k,[...document.querySelectorAll(q)].map(e=>[e,e.style[k]])]),o=read();fn();const t={duration:280,easing:'cubic-bezier(.3,.1,.2,1)'};
+ read().forEach(([k,l],i)=>l.forEach(([e,v],j)=>{const w=o[i][1].length===l.length?o[i][1][j][1]:'0%';if(w!==v)e.animate([{[k]:w},{[k]:v}],t)}));
+ for(const i of ids)$(i).animate([{opacity:.25,transform:`translateX(${dir*18}px)`},{opacity:1,transform:'none'}],t)};
+const goView=(v,push=true,flat=false)=>{if(v===view)return;view=v;if(v==='stats'){at=day1=clamp(today());chosen=cell=dot=''}if(push)try{history.pushState(v==='stats'?{in:1}:null,'',v==='stats'?'#stats':location.pathname+location.search)}catch(e){}const go=()=>{show(where);render();scrollTo(0,0)};flat?go():smooth(go,v==='stats'?1:-1)};
 /* 타이머: 켠 시각만 저장해 두고 지금 시각과의 차이로 잰다. 창을 닫거나 다른 기기에서 열어도 이어진다 */
 const ymd=n=>n.getFullYear()+'-'+p2(n.getMonth()+1)+'-'+p2(n.getDate());
 const gone=(r,now=Date.now())=>Math.min(86400,Math.max(0,Math.floor((now-r.at)/1000)));
@@ -584,22 +602,22 @@ const pick=(d,foc)=>{sel=clamp(d);render();if(foc)$('d'+sel)?.focus()};
 $('grid').onclick=e=>{const b=e.target.closest('[data-d]');if(b)pick(b.dataset.d,1)};
 $('grid').onkeydown=e=>{const n={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];if(n){e.preventDefault();pick(add(sel,n),1)}};
 $('tabs').onclick=e=>{const v=e.target.dataset.v;if(v)goView(v)};
-addEventListener('popstate',()=>goView(location.hash==='#stats'?'stats':'plan',false));
+addEventListener('popstate',e=>goView(location.hash==='#stats'?'stats':'plan',false,e.hasUAVisualTransition));
 $('rback').onclick=()=>history.state?.in?history.back():goView('plan');
-const moveM=n=>{day1=clamp(n<0?first(add(first(day1),-1)):add(last(day1),1));cell='';render()};$('hprev').onclick=()=>moveM(-1);$('hnext').onclick=()=>moveM(1);
-$('hg').onclick=e=>{const d=e.target.closest('button')?.dataset.d;if(d){day1=d;cell='';render()}};
+const moveM=n=>{day1=clamp(n<0?first(add(first(day1),-1)):add(last(day1),1));cell='';glide(render,n,'hm','hg','hsum','dd','db')};$('hprev').onclick=()=>moveM(-1);$('hnext').onclick=()=>moveM(1);
+$('hg').onclick=e=>{const d=e.target.closest('button')?.dataset.d;if(d&&d!==day1){const n=d<day1?-1:1,far=mo(d)!==mo(day1);day1=d;cell='';glide(render,n,...(far?['hm','hg','hsum']:[]),'dd','db')}};
 $('tg').onclick=e=>{const i=e.target.dataset.i;if(i){cell=cell===i?'':i;render()}};
 $('dgo').onclick=()=>{const d=day1;goView('plan');pick(d)};
-document.querySelector('#tbar .seg').onclick=e=>{const u=e.target.dataset.u;if(u){unit=u;dot='';keepR();render()}};
-$('tsub').onchange=e=>{tsub=e.target.value;render()};$('pts').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(k){dot=k;render()}};
-$('rseg').onclick=e=>{const k=e.target.dataset.r;if(k){span0=k;chosen='';$('rerr').textContent='';keepR();render()}};
-const move1=n=>{at=clamp(span0==='w'?add(at,7*n):n<0?add(first(at),-1):add(last(at),1));chosen='';render()};
+document.querySelector('#tbar .seg').onclick=e=>{const u=e.target.dataset.u;if(u&&u!==unit){const n='dwm'.indexOf(u)-'dwm'.indexOf(unit);unit=u;dot='';keepR();glide(render,n,'tgl','tl2','pts','tax','ttxt')}};
+$('tsub').onchange=e=>{tsub=e.target.value;glide(render,0,'th','tgl','tl2','pts','ttxt')};$('pts').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(k){dot=k;render()}};
+$('rseg').onclick=e=>{const k=e.target.dataset.r;if(k&&k!==span0){const n='cdwmt'.indexOf(k)-'cdwmt'.indexOf(span0);span0=k;chosen='';$('rerr').textContent='';keepR();smooth(render,n,'stats')}};
+const move1=n=>{at=clamp(span0==='w'?add(at,7*n):n<0?add(first(at),-1):add(last(at),1));chosen='';glide(render,n,'rlab','rtot','rcmp','rst','gls','bx','rtxt')};
 $('rprev').onclick=()=>move1(-1);$('rnext').onclick=()=>move1(1);
 $('rfrom').onchange=$('rto').onchange=()=>{const a=$('rfrom').value,b=$('rto').value,no=m=>$('rerr').textContent=m;if(!a||!b)return no('시작과 끝 날짜를 모두 골라 주세요.');if(a<S||b>E||b<S||a>E)return no('날짜는 2026년 12월 16일부터 2027년 11월 18일 사이로 골라 주세요.');if(a>b)return no('시작 날짜가 끝 날짜보다 늦어요.');no('');rg=[a,b];chosen='';keepR();report()};
 $('bars').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(k){chosen=chosen===k?'':k;render()}};
 $('rgo').onclick=()=>{const d=chosen;goView('plan');pick(d)};
 $('bs').onclick=e=>{const o=e.target.dataset.o;if(o){order=o;try{localStorage.setItem(LS+'-order',o)}catch(e){}render()}};
-document.querySelector('#cal .seg').onclick=e=>{const m=e.target.dataset.m;if(m){mode=m;try{localStorage.setItem(LS+'-mode',m)}catch(e){}render()}};
+document.querySelector('#cal .seg').onclick=e=>{const m=e.target.dataset.m;if(m&&m!==mode){mode=m;try{localStorage.setItem(LS+'-mode',m)}catch(e){}smooth(render,0,'cal')}};
 const step=n=>{if(mode==='w')return pick(add(sel,7*n));const M=DAYS.filter(d=>d===S||dd(d)===1),i=M.findIndex(x=>mo(x)===mo(sel))+n;if(M[i])pick(M[i])};
 $('cprev').onclick=()=>step(-1);$('cnext').onclick=()=>step(1);
 $('dprev').onclick=()=>pick(add(sel,-1));$('dnext').onclick=()=>pick(add(sel,1));$('dnow').onclick=()=>pick(today());
